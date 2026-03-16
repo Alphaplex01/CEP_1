@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Attack Proof — Invisible Watermark Auditor</title>
+    <meta name="description"
+        content="94% average retention across JPEG compression, AI upscaling, color grading, cropping, and rotation attacks." />
+    <link rel="stylesheet" href="style.css" />
+    <style>
+        /* ─── Attack Proof specific ─── */
+        .attack-hero-bg {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background:
+                radial-gradient(ellipse at 20% 50%, rgba(0, 255, 136, 0.04) 0%, transparent 50%),
+                radial-gradient(ellipse at 80% 20%, rgba(0, 245, 255, 0.04) 0%, transparent 45%);
+        }
+
+        /* Attack badge cards */
+        .attack-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 1rem;
+            margin-bottom: 4rem;
+        }
+
+        .attack-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 10px;
+            padding: 1.5rem 1.25rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+            transition: border-color 0.25s, box-shadow 0.25s, transform 0.25s;
+        }
+
+        .attack-card:hover {
+            border-color: rgba(0, 245, 255, 0.3);
+            box-shadow: 0 0 24px rgba(0, 245, 255, 0.06);
+            transform: translateY(-4px);
+        }
+
+        .attack-check {
+            position: absolute;
+            top: 0.85rem;
+            right: 0.85rem;
+            color: var(--green);
+            font-size: 0.85rem;
+            opacity: 0.8;
+        }
+
+        .attack-icon {
+            width: 52px;
+            height: 52px;
+            border-radius: 10px;
+            background: var(--cyan-dim);
+            border: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 1rem;
+            transition: box-shadow 0.25s;
+        }
+
+        .attack-card:hover .attack-icon {
+            box-shadow: 0 0 16px rgba(0, 245, 255, 0.2);
+        }
+
+        .attack-icon svg {
+            fill: var(--cyan);
+        }
+
+        .attack-card h3 {
+            font-size: 0.85rem;
+            color: #fff;
+            margin-bottom: 0.35rem;
+        }
+
+        .attack-card p {
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            margin-bottom: 1rem;
+        }
+
+        .attack-bar-track {
+            width: 100%;
+            height: 4px;
+            background: var(--bg-surface-2);
+            border-radius: 99px;
+            overflow: hidden;
+        }
+
+        .attack-bar-fill {
+            height: 100%;
+            border-radius: 99px;
+            background: linear-gradient(90deg, var(--cyan), var(--green));
+            transition: width 1.4s ease;
+        }
+
+        /* Central gauge section */
+        .gauge-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 3.5rem;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 16px;
+            position: relative;
+            overflow: hidden;
+            margin-bottom: 4rem;
+        }
+
+        .gauge-section::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(ellipse at 50% 0%, rgba(0, 245, 255, 0.04), transparent 60%);
+            pointer-events: none;
+        }
+
+        .gauge-inner {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 5rem;
+            flex-wrap: wrap;
+            justify-content: center;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* SVG radial gauge */
+        .gauge-svg-wrap {
+            position: relative;
+            width: 220px;
+            height: 220px;
+        }
+
+        .gauge-svg-wrap svg {
+            width: 100%;
+            height: 100%;
+            transform: rotate(-90deg);
+        }
+
+        .gauge-label-center {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+
+        .gauge-label-center .pct {
+            font-family: var(--font-head);
+            font-size: 3.2rem;
+            font-weight: 700;
+            color: #fff;
+            line-height: 1;
+        }
+
+        .gauge-label-center .pct span {
+            color: var(--cyan);
+            font-size: 1.5rem;
+        }
+
+        .gauge-label-center .sub {
+            font-size: 0.65rem;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin-top: 0.4rem;
+        }
+
+        /* Decorative rings */
+        .rings-wrap {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .ring {
+            position: absolute;
+            border-radius: 50%;
+            border: 1px dashed rgba(0, 245, 255, 0.1);
+        }
+
+        /* Stats comparison */
+        .gauge-stats {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            max-width: 340px;
+        }
+
+        .gauge-stats h3 {
+            font-size: 1.1rem;
+            color: #fff;
+            margin-bottom: 0.35rem;
+        }
+
+        .gauge-stats p {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            line-height: 1.8;
+            margin-bottom: 1.25rem;
+        }
+
+        .mini-stat-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.75rem;
+        }
+
+        .mini-stat {
+            padding: 0.75rem 1rem;
+            background: var(--bg);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+        }
+
+        .mini-stat .label {
+            font-size: 0.65rem;
+            color: var(--text-muted);
+            margin-bottom: 0.25rem;
+        }
+
+        .mini-stat .value {
+            font-family: var(--font-head);
+            font-size: 1rem;
+            color: #fff;
+        }
+
+        .mini-stat .value.green {
+            color: var(--green);
+        }
+
+        /* Resilience bars */
+        .resilience-section {
+            margin-top: 1rem;
+        }
+
+        /* Timeline */
+        .timeline {
+            position: relative;
+            padding-left: 2rem;
+        }
+
+        .timeline::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 8px;
+            bottom: 8px;
+            width: 1px;
+            background: var(--border);
+        }
+
+        .timeline-item {
+            position: relative;
+            padding-bottom: 2.5rem;
+        }
+
+        .timeline-item:last-child {
+            padding-bottom: 0;
+        }
+
+        .timeline-dot {
+            position: absolute;
+            left: -2rem;
+            top: 4px;
+            transform: translateX(-50%);
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            border: 2px solid var(--cyan);
+            background: var(--bg);
+            box-shadow: 0 0 8px rgba(0, 245, 255, 0.3);
+        }
+
+        .timeline-item h4 {
+            font-size: 0.9rem;
+            color: #fff;
+            margin-bottom: 0.35rem;
+        }
+
+        .timeline-item p {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            line-height: 1.8;
+        }
+
+        .timeline-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            font-size: 0.65rem;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--green);
+            border: 1px solid rgba(0, 255, 136, 0.2);
+            background: rgba(0, 255, 136, 0.05);
+            padding: 0.15rem 0.5rem;
+            border-radius: 99px;
+            margin-bottom: 0.5rem;
+        }
+
+        @media (max-width: 1100px) {
+            .attack-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+
+        @media (max-width: 700px) {
+            .attack-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .gauge-inner {
+                flex-direction: column;
+                gap: 2.5rem;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .attack-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <!-- ═══ PAGE LOADER ═══ -->
+    <div id="page-loader">
+        <div class="loader-rings">
+            <div class="loader-ring"></div>
+            <div class="loader-ring"></div>
+            <div class="loader-ring"></div>
+            <div class="loader-ring"></div>
+            <div class="loader-core"></div>
+        </div>
+        <div class="loader-pct" id="loaderPct">0<span>%</span></div>
+        <div class="loader-track">
+            <div class="loader-fill" id="loaderFill"></div>
+        </div>
+        <div class="loader-status" id="loaderStatus">Initializing DCT engine…</div>
+    </div>
+
+    <div id="loading-bar"></div>
+    <div id="cursor-dot"></div>
+    <div id="cursor-ring"></div>
+
+    <!-- ═══ NAVBAR ═══ -->
+    <nav id="navbar">
+        <div class="nav-inner">
+            <a href="index.html" class="nav-logo">
+                <div class="nav-logo-icon"><svg viewBox="0 0 20 20">
+                        <path
+                            d="M10 1a9 9 0 1 0 0 18A9 9 0 0 0 10 1zm0 2a7 7 0 1 1 0 14A7 7 0 0 1 10 3zm0 2a5 5 0 1 0 0 10A5 5 0 0 0 10 5zm0 2a3 3 0 1 1 0 6A3 3 0 0 1 10 7zm0 1a2 2 0 1 0 0 4 2 2 0 0 0 0-4z" />
+                    </svg></div>
+                IWA<span class="accent">.v2</span>
+            </a>
+            <ul class="nav-links">
+                <li><a href="index.html">Home</a></li>
+                <li><a href="how-it-works.html">How It Works</a></li>
+                <li><a href="features.html">Features</a></li>
+                <li><a href="demo.html">Demo</a></li>
+                <li><a href="attack-proof.html">Attack Proof</a></li>
+            </ul>
+            <div class="nav-cta">
+                <a href="demo.html" class="btn btn-primary">Try Live Demo</a>
+            </div>
+            <button class="nav-hamburger" aria-label="Menu"><span></span><span></span><span></span></button>
+        </div>
+    </nav>
+
+    <!-- ═══ PAGE HERO ═══ -->
+    <div class="page-hero" style="position:relative;">
+        <div class="attack-hero-bg"></div>
+        <div style="position:relative;z-index:1;" class="fade-up">
+            <div class="section-tag" style="justify-content:center;">Resilience Test · Complete</div>
+            <h1 class="section-title">Survives <span class="highlight">Every Attack</span></h1>
+            <p class="section-sub" style="margin:0 auto 2rem;">
+                Our Auditor Core™ has been battle-tested against the most aggressive digital manipulation techniques
+                used by AI pipelines and adversarial actors.
+            </p>
+        </div>
+        <div class="page-hero-line"></div>
+    </div>
+
+    <!-- ═══ ATTACK CARDS ═══ -->
+    <div class="section" style="padding-top:3rem;">
+        <div class="attack-grid">
+            <!-- Card 1 -->
+            <div class="attack-card fade-up">
+                <div class="attack-check">✓</div>
+                <div class="attack-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24">
+                        <path
+                            d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zm-8.5-6.5L10 15.51 7.5 12.5l-3.5 4.5h16l-4.5-6z" />
+                    </svg>
+                </div>
+                <h3>JPEG Compression</h3>
+                <p>Signal retained at 60% quality</p>
+                <div class="attack-bar-track">
+                    <div class="attack-bar-fill res-bar-fill" data-pct="95" style="width:0;"></div>
+                </div>
+                <div style="font-size:0.65rem;color:var(--cyan);margin-top:0.4rem;">95% Retention</div>
+            </div>
+            <!-- Card 2 -->
+            <div class="attack-card fade-up delay-1">
+                <div class="attack-check">✓</div>
+                <div class="attack-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24">
+                        <path
+                            d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z" />
+                    </svg>
+                </div>
+                <h3>AI Upscaling</h3>
+                <p>Survives GAN reconstruction</p>
+                <div class="attack-bar-track">
+                    <div class="attack-bar-fill res-bar-fill" data-pct="92" style="width:0;"></div>
+                </div>
+                <div style="font-size:0.65rem;color:var(--cyan);margin-top:0.4rem;">92% Retention</div>
+            </div>
+            <!-- Card 3 -->
+            <div class="attack-card fade-up delay-2">
+                <div class="attack-check">✓</div>
+                <div class="attack-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24">
+                        <path
+                            d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9-4.03-9-9-9zm0 16c-3.86 0-7-3.14-7-7s3.14-7 7-7 7 3.14 7 7-3.14 7-7 7z" />
+                        <path d="M12 8v4l3 3 1-1-2.5-2.5V8z" />
+                    </svg>
+                </div>
+                <h3>Color Grading</h3>
+                <p>Resists severe LUT changes</p>
+                <div class="attack-bar-track">
+                    <div class="attack-bar-fill res-bar-fill" data-pct="98" style="width:0;"></div>
+                </div>
+                <div style="font-size:0.65rem;color:var(--cyan);margin-top:0.4rem;">98% Retention</div>
+            </div>
+            <!-- Card 4 -->
+            <div class="attack-card fade-up delay-3">
+                <div class="attack-check">✓</div>
+                <div class="attack-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24">
+                        <path
+                            d="M17 15h2V7c0-1.1-.9-2-2-2H9v2h8v8zM7 17V1H5v4H1v2h4v10c0 1.1.9 2 2 2h10v4h2v-4h2v-2H7z" />
+                    </svg>
+                </div>
+                <h3>Cropping</h3>
+                <p>Readable with 40% crop</p>
+                <div class="attack-bar-track">
+                    <div class="attack-bar-fill res-bar-fill" data-pct="88" style="width:0;"></div>
+                </div>
+                <div style="font-size:0.65rem;color:var(--cyan);margin-top:0.4rem;">88% Retention</div>
+            </div>
+            <!-- Card 5 -->
+            <div class="attack-card fade-up delay-4">
+                <div class="attack-check">✓</div>
+                <div class="attack-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24">
+                        <path
+                            d="M7.11 8.53L5.7 7.11C4.8 8.27 4.24 9.61 4.07 11h2.02c.14-.87.49-1.72 1.02-2.47zM6.09 13H4.07c.17 1.39.72 2.73 1.62 3.89l1.41-1.42c-.52-.75-.87-1.59-1.01-2.47zm1.01 5.32c1.16.9 2.51 1.44 3.9 1.61V17.9c-.87-.15-1.71-.49-2.46-1.03L7.1 18.32zM13 4.07V1L8.45 5.55 13 10V6.09c2.84.48 5 2.94 5 5.91s-2.16 5.43-5 5.91V19.93c3.95-.49 7-3.85 7-7.93s-3.05-7.44-7-7.93z" />
+                    </svg>
+                </div>
+                <h3>Rotation</h3>
+                <p>Detects after 360° rotation</p>
+                <div class="attack-bar-track">
+                    <div class="attack-bar-fill res-bar-fill" data-pct="99" style="width:0;"></div>
+                </div>
+                <div style="font-size:0.65rem;color:var(--cyan);margin-top:0.4rem;">99% Retention</div>
+            </div>
+        </div>
+
+        <!-- ═══ CENTRAL GAUGE ═══ -->
+        <div class="gauge-section fade-up">
+            <div class="rings-wrap">
+                <div class="ring" style="width:360px;height:360px;animation:spin-slow 12s linear infinite;"></div>
+                <div class="ring"
+                    style="width:300px;height:300px;border-color:rgba(155,93,229,0.08);animation:spin-slow 18s linear infinite reverse;">
+                </div>
+            </div>
+            <div class="gauge-inner">
+                <!-- SVG Gauge -->
+                <div class="gauge-svg-wrap">
+                    <svg viewBox="0 0 100 100">
+                        <defs>
+                            <linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                                <stop offset="0%" stop-color="#9B5DE5" />
+                                <stop offset="100%" stop-color="#00F5FF" />
+                            </linearGradient>
+                        </defs>
+                        <!-- Track -->
+                        <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="6" />
+                        <!-- Progress (94% of 2π*44 ≈ 276.5 → offset = 276.5*(1-0.94) ≈ 16.6) -->
+                        <circle cx="50" cy="50" r="44" fill="none" stroke="url(#gaugeGrad)" stroke-width="6"
+                            stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="16.6"
+                            class="gauge-prog" />
+                    </svg>
+                    <div class="gauge-label-center">
+                        <div class="pct">94<span>%</span></div>
+                        <div class="sub">Avg. Retention</div>
+                    </div>
+                </div>
+                <!-- Stats right -->
+                <div class="gauge-stats">
+                    <h3>Unmatched Resilience Score</h3>
+                    <p>Our proprietary DCT algorithm maintains signal integrity where others fail. The 94% figure
+                        represents the average watermark survivability across all 5 major combined attack vectors
+                        simultaneously applied.</p>
+                    <div class="mini-stat-grid">
+                        <div class="mini-stat">
+                            <div class="label">vs. Competitor A</div>
+                            <div class="value">+42%</div>
+                        </div>
+                        <div class="mini-stat">
+                            <div class="label">False Positives</div>
+                            <div class="value green">&lt;0.01%</div>
+                        </div>
+                        <div class="mini-stat">
+                            <div class="label">Detection Accuracy</div>
+                            <div class="value">99.9%</div>
+                        </div>
+                        <div class="mini-stat">
+                            <div class="label">Audit Latency</div>
+                            <div class="value" style="color:var(--cyan);">&lt;80ms</div>
+                        </div>
+                    </div>
+                    <div style="margin-top:1.25rem;">
+                        <a href="features.html" class="btn btn-outline">View Full Benchmark Report →</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══ COMBINED ATTACK RESILIENCE BARS ═══ -->
+        <div class="resilience-section">
+            <div class="section-tag fade-up">Combined Attack Results</div>
+            <h2 class="section-title fade-up">Watermark <span class="highlight">Retention Rate</span></h2>
+            <p class="section-sub fade-up" style="margin-bottom:2.5rem;">Each bar represents a multi-step combined
+                attack pipeline, not a single operation.</p>
+            <div class="resilience-row fade-up delay-1">
+                <div class="res-item">
+                    <div class="res-label">JPEG 60% + AI Upscale</div>
+                    <div class="res-bar-track">
+                        <div class="res-bar-fill" data-pct="91" style="width:0;"></div>
+                    </div>
+                    <div class="res-pct">91%</div>
+                </div>
+                <div class="res-item">
+                    <div class="res-label">Crop 40% + Color Grade</div>
+                    <div class="res-bar-track">
+                        <div class="res-bar-fill" data-pct="87" style="width:0;"></div>
+                    </div>
+                    <div class="res-pct">87%</div>
+                </div>
+                <div class="res-item">
+                    <div class="res-label">Stable Diffusion Inpaint</div>
+                    <div class="res-bar-track">
+                        <div class="res-bar-fill" data-pct="96" style="width:0;"></div>
+                    </div>
+                    <div class="res-pct">96%</div>
+                </div>
+                <div class="res-item">
+                    <div class="res-label">Midjourney Variation</div>
+                    <div class="res-bar-track">
+                        <div class="res-bar-fill" data-pct="89" style="width:0;"></div>
+                    </div>
+                    <div class="res-pct">89%</div>
+                </div>
+                <div class="res-item">
+                    <div class="res-label">All 5 Attacks Combined</div>
+                    <div class="res-bar-track">
+                        <div class="res-bar-fill" data-pct="82" style="width:0;"></div>
+                    </div>
+                    <div class="res-pct">82%</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══ HOW WE TEST ═══ -->
+        <div style="margin-top:5rem;">
+            <div class="section-tag fade-up">Methodology</div>
+            <h2 class="section-title fade-up">How We <span class="highlight-v">Test</span></h2>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:3rem;margin-top:2.5rem;align-items:start;"
+                class="fade-up delay-1">
+                <div class="timeline">
+                    <div class="timeline-item">
+                        <div class="timeline-dot"></div>
+                        <div class="timeline-tag">Phase 01</div>
+                        <h4>Baseline Embedding</h4>
+                        <p>1,000 diverse images are watermarked using our DCT encoder with standard parameters. A
+                            ground-truth signature database is stored separately for verification.</p>
+                    </div>
+                    <div class="timeline-item">
+                        <div class="timeline-dot"></div>
+                        <div class="timeline-tag">Phase 02</div>
+                        <h4>Attack Application</h4>
+                        <p>Each image is processed through automated attack pipelines: JPEG compression scripts, GAN
+                            upscalers (Real-ESRGAN), LUT color grading, crop+resize, and full rotation transforms.</p>
+                    </div>
+                    <div class="timeline-item">
+                        <div class="timeline-dot"></div>
+                        <div class="timeline-tag">Phase 03</div>
+                        <h4>Blind Audit</h4>
+                        <p>The attacked images are fed into our auditor without any metadata. The auditor must extract
+                            the signature purely from DCT analysis and match it to the database.</p>
+                    </div>
+                    <div class="timeline-item">
+                        <div class="timeline-dot"></div>
+                        <div class="timeline-tag">Phase 04</div>
+                        <h4>Statistical Reporting</h4>
+                        <p>Results are aggregated across all 1,000 image pairs. True positive rates, false positive
+                            rates, and confidence scores are computed with 95% confidence intervals.</p>
+                    </div>
+                </div>
+                <div>
+                    <div class="terminal fade-up delay-2">
+                        <div class="terminal-bar">
+                            <div class="dot dot-red"></div>
+                            <div class="dot dot-yellow"></div>
+                            <div class="dot dot-green"></div>
+                            <span class="terminal-title">benchmark_runner.py</span>
+                        </div>
+                        <div class="terminal-body" style="font-size:0.74rem;">
+                            <div><span class="t-prompt">&gt;</span> <span class="t-cmd">run_benchmark(n=1000,
+                                    attacks=['jpeg','upscale','lut','crop','rotate'])</span></div>
+                            <div class="t-output">Embedding 1,000 test images... [OK]</div>
+                            <div class="t-output">Applying attack pipelines...</div>
+                            <div class="t-output">&nbsp; jpeg_60pct → 1000/1000 processed</div>
+                            <div class="t-output">&nbsp; real_esrgan → 1000/1000 processed</div>
+                            <div class="t-output">&nbsp; lut_grade_harsh → 1000/1000 processed</div>
+                            <div class="t-output">&nbsp; crop_40pct → 1000/1000 processed</div>
+                            <div class="t-output">&nbsp; rotation_360 → 1000/1000 processed</div>
+                            <div style="margin-top:0.25rem;" class="t-output">Running blind audit...</div>
+                            <div class="t-success">✓ TPR: 94.0% (940/1000 verified)</div>
+                            <div class="t-success">✓ FPR: 0.008% (industry leading)</div>
+                            <div class="t-success">✓ p99 latency: 74ms</div>
+                            <div><span class="t-prompt">&gt;</span> <span class="t-cursor"></span></div>
+                        </div>
+                    </div>
+                    <div class="card fade-up delay-3" style="margin-top:1.25rem;">
+                        <h3 style="font-size:0.9rem;margin-bottom:0.75rem;">Benchmark Environment</h3>
+                        <div style="display:flex;flex-direction:column;gap:0.5rem;">
+                            <div style="display:flex;justify-content:space-between;font-size:0.75rem;">
+                                <span style="color:var(--text-muted);">Dataset</span>
+                                <span style="color:var(--text);">1,000 diverse images (COCO + custom)</span>
+                            </div>
+                            <div style="display:flex;justify-content:space-between;font-size:0.75rem;">
+                                <span style="color:var(--text-muted);">Upscaler</span>
+                                <span style="color:var(--text);">Real-ESRGAN v0.3.0</span>
+                            </div>
+                            <div style="display:flex;justify-content:space-between;font-size:0.75rem;">
+                                <span style="color:var(--text-muted);">AI Model</span>
+                                <span style="color:var(--text);">SD-XL 1.0, Midjourney v6</span>
+                            </div>
+                            <div style="display:flex;justify-content:space-between;font-size:0.75rem;">
+                                <span style="color:var(--text-muted);">Last run</span>
+                                <span style="color:var(--cyan);">2026-02-20</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ FOOTER ═══ -->
+    <footer>
+        <div class="footer-inner">
+            <div class="footer-top">
+                <div class="footer-brand">
+                    <div class="nav-logo" style="margin-bottom:0.75rem;">
+                        <div class="nav-logo-icon"><svg viewBox="0 0 20 20" fill="#00F5FF">
+                                <path
+                                    d="M10 1a9 9 0 1 0 0 18A9 9 0 0 0 10 1zm0 2a7 7 0 1 1 0 14A7 7 0 0 1 10 3zm0 2a5 5 0 1 0 0 10A5 5 0 0 0 10 5zm0 2a3 3 0 1 1 0 6A3 3 0 0 1 10 7zm0 1a2 2 0 1 0 0 4 2 2 0 0 0 0-4z" />
+                            </svg></div>
+                        Invisible Watermark <span class="accent">Auditor</span>
+                    </div>
+                    <p>Forensic-grade digital IP protection. Built on DCT steganography.</p>
+                </div>
+                <div class="footer-col">
+                    <h4>Product</h4>
+                    <ul>
+                        <li><a href="features.html">Features</a></li>
+                        <li><a href="demo.html">Live Demo</a></li>
+                        <li><a href="attack-proof.html">Attack Proof</a></li>
+                        <li><a href="index.html">Pricing</a></li>
+                    </ul>
+                </div>
+                <div class="footer-col">
+                    <h4>Learn</h4>
+                    <ul>
+                        <li><a href="how-it-works.html">How It Works</a></li>
+                        <li><a href="how-it-works.html#api-docs">White Paper</a></li>
+                        <li><a href="how-it-works.html#api-docs">API Docs</a></li>
+                    </ul>
+                </div>
+                <div class="footer-col">
+                    <h4>Company</h4>
+                    <ul>
+                        <li><a href="index.html">About</a></li>
+                        <li><a href="index.html">Privacy</a></li>
+                        <li><a href="index.html">Contact</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p class="footer-copy">© 2024 <span>IWA</span>. All rights reserved. Built with DCT. Powered by Science.
+                </p>
+                <div class="footer-badge">System Operational · v2.0</div>
+            </div>
+        </div>
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+
+</html>

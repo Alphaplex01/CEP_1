@@ -1,0 +1,2140 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Live Demo — Invisible Watermark Auditor</title>
+    <meta name="description"
+        content="Interact with the spectral signature detector. Embed and extract invisible DCT watermarks in real time." />
+    <link rel="stylesheet" href="style.css" />
+    <style>
+        /* ─── Layout ─── */
+        .demo-layout {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+            align-items: start;
+        }
+
+        @media (max-width: 1024px) {
+            .demo-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* ─── Upload Zone ─── */
+        .upload-zone {
+            position: relative;
+            width: 100%;
+            padding: 2.5rem 1rem;
+            background: #111120;
+            border: 1.5px dashed var(--border);
+            border-radius: 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.3s, background 0.3s;
+        }
+
+        .upload-zone:hover,
+        .upload-zone.drag-over {
+            border-color: var(--cyan);
+            background: rgba(0, 245, 255, 0.04);
+        }
+
+        .upload-zone input[type="file"] {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            cursor: pointer;
+            width: 100%;
+            height: 100%;
+        }
+
+        .upload-zone.has-file {
+            border-style: solid;
+            border-color: var(--cyan);
+            background: rgba(0, 245, 255, 0.05);
+        }
+
+        /* ─── Cancel Button ─── */
+        .cancel-btn {
+            position: absolute;
+            top: 0.5rem;
+            right: 0.5rem;
+            z-index: 10;
+            background: rgba(155, 93, 229, 0.15);
+            border: 1px solid var(--violet);
+            color: var(--violet);
+            border-radius: 50%;
+            width: 26px;
+            height: 26px;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 0.85rem;
+            line-height: 1;
+            font-family: var(--font-head);
+            transition: background 0.2s;
+        }
+
+        .cancel-btn:hover {
+            background: rgba(155, 93, 229, 0.35);
+        }
+
+        .cancel-btn.visible {
+            display: flex;
+        }
+
+        /* ─── Preview Card ─── */
+        #previewCard {
+            position: relative;
+        }
+
+        .scan-overlay {
+            position: absolute;
+            inset: 0;
+            border-radius: 6px;
+            pointer-events: none;
+            z-index: 3;
+            background: linear-gradient(180deg,
+                    transparent 0%,
+                    rgba(0, 245, 255, 0.18) 49%,
+                    rgba(0, 245, 255, 0.06) 50%,
+                    transparent 100%);
+            background-size: 100% 200%;
+            animation: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .scan-overlay.active {
+            opacity: 1;
+            animation: scan-line 1.6s linear infinite;
+        }
+
+        @keyframes scan-line {
+            0% {
+                background-position: 0 -100%;
+            }
+
+            100% {
+                background-position: 0 200%;
+            }
+        }
+
+        /* ─── Audit Steps ─── */
+        .audit-steps {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            margin-top: 1.5rem;
+        }
+
+        .audit-step {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.75rem;
+            padding: 0.9rem 1rem;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            transition: border-color 0.3s;
+        }
+
+        .audit-step.done {
+            border-color: rgba(0, 255, 136, 0.3);
+        }
+
+        .audit-step-num {
+            font-family: var(--font-head);
+            font-size: 0.7rem;
+            color: var(--cyan);
+            min-width: 24px;
+        }
+
+        .audit-step-text h4 {
+            font-size: 0.78rem;
+            color: #fff;
+            margin-bottom: 0.15rem;
+        }
+
+        .audit-step-text p {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+        }
+
+        .audit-step-check {
+            margin-left: auto;
+            color: var(--green);
+            font-size: 0.9rem;
+        }
+
+        /* ─── Right Panel ─── */
+        .demo-right {
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+        }
+
+        /* ─── Certificate Card ─── */
+        .cert-card {
+            border-radius: 10px;
+            border: 1px solid var(--border-subtle);
+            background: var(--bg-surface);
+            padding: 1.25rem 1.5rem;
+            transition: border-color 0.4s, background 0.4s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .cert-card::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(ellipse at top right, rgba(0, 255, 136, 0.07), transparent 60%);
+            opacity: 0;
+            transition: opacity 0.4s;
+        }
+
+        .cert-card.state-verified {
+            border-color: rgba(0, 255, 136, 0.35);
+            background: rgba(0, 255, 136, 0.04);
+        }
+
+        .cert-card.state-verified::before {
+            opacity: 1;
+        }
+
+        .cert-card.state-clean {
+            border-color: rgba(155, 93, 229, 0.35);
+            background: rgba(155, 93, 229, 0.04);
+        }
+
+        .cert-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 1rem;
+        }
+
+        .cert-label {
+            font-size: 0.58rem;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin-bottom: 0.35rem;
+            font-family: var(--font-head);
+        }
+
+        .cert-name {
+            font-size: 0.95rem;
+            color: #fff;
+            margin-bottom: 0.2rem;
+        }
+
+        .cert-sub {
+            font-size: 0.72rem;
+            color: var(--text-muted);
+        }
+
+        .cert-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            flex-shrink: 0;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-subtle);
+            transition: all 0.4s;
+        }
+
+        .cert-icon.verified {
+            background: rgba(0, 255, 136, 0.1);
+            border-color: rgba(0, 255, 136, 0.3);
+            color: var(--green);
+        }
+
+        .cert-icon.clean {
+            background: rgba(155, 93, 229, 0.1);
+            border-color: rgba(155, 93, 229, 0.3);
+            color: var(--violet);
+        }
+
+        .cert-stamp {
+            display: none;
+            margin-top: 0.75rem;
+            padding: 0.35rem 0.75rem;
+            border-radius: 4px;
+            font-size: 0.6rem;
+            font-family: var(--font-head);
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            width: fit-content;
+        }
+
+        .cert-stamp.verified {
+            display: block;
+            border: 1.5px solid var(--green);
+            color: var(--green);
+            background: rgba(0, 255, 136, 0.07);
+        }
+
+        .cert-stamp.clean {
+            display: block;
+            border: 1.5px solid var(--violet);
+            color: var(--violet);
+            background: rgba(155, 93, 229, 0.07);
+        }
+
+        /* ─── Heatmap Panel ─── */
+        .heatmap-panel {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 10px;
+            padding: 1.5rem;
+        }
+
+        .heatmap-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .heatmap-head h4 {
+            font-size: 0.78rem;
+            font-family: var(--font-head);
+            color: #fff;
+        }
+
+        .hm-sublabel {
+            font-size: 0.62rem;
+            color: var(--text-muted);
+            margin-top: 0.2rem;
+        }
+
+        /* ─── Dynamic Heatmap Grid ─── */
+        .hm-grid {
+            display: grid;
+            grid-template-columns: repeat(24, 1fr);
+            gap: 2px;
+            height: 68px;
+            margin-bottom: 1rem;
+        }
+
+        .hm-cell {
+            border-radius: 2px;
+            background: rgba(255, 255, 255, 0.04);
+            transition: background 0.18s, box-shadow 0.18s;
+        }
+
+        /* ─── Confidence Bar ─── */
+        .conf-bar-wrap {
+            margin-top: 0.5rem;
+        }
+
+        .conf-head {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.68rem;
+            margin-bottom: 0.4rem;
+        }
+
+        .conf-head span {
+            color: var(--text-muted);
+        }
+
+        .conf-head strong {
+            color: var(--cyan);
+            font-family: var(--font-head);
+        }
+
+        .conf-track {
+            height: 6px;
+            background: var(--bg-surface-2);
+            border-radius: 99px;
+            overflow: hidden;
+        }
+
+        .conf-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--cyan), var(--violet));
+            border-radius: 99px;
+            transition: width 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        /* ─── Stat Grid ─── */
+        .stat-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        .stat-item .stat-label {
+            font-size: 0.6rem;
+            color: var(--text-muted);
+            margin-bottom: 0.25rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .stat-item .stat-val {
+            font-family: var(--font-head);
+            font-size: 0.82rem;
+            color: #fff;
+        }
+
+        /* ─── Status Badge fixed states ─── */
+        .status-idle {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-muted);
+            border-color: var(--border-subtle);
+        }
+
+        .status-scanning {
+            background: rgba(0, 245, 255, 0.1);
+            color: var(--cyan);
+            border-color: rgba(0, 245, 255, 0.3);
+        }
+
+        .status-detected {
+            background: rgba(0, 255, 136, 0.1);
+            color: var(--green);
+            border-color: rgba(0, 255, 136, 0.3);
+        }
+
+        .status-clean {
+            background: rgba(155, 93, 229, 0.1);
+            color: var(--violet);
+            border-color: rgba(155, 93, 229, 0.3);
+        }
+
+        /* ─── Buttons ─── */
+        .btn-loading {
+            pointer-events: none;
+            opacity: 0.6;
+        }
+
+        /* ─── Reset bar ─── */
+        .reset-bar {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.6rem 1rem;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            font-size: 0.72rem;
+            color: var(--text-muted);
+        }
+
+        .reset-bar.visible {
+            display: flex;
+        }
+
+        .reset-bar button {
+            background: none;
+            border: 1px solid var(--border);
+            color: var(--violet);
+            padding: 0.25rem 0.75rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.68rem;
+            font-family: var(--font-head);
+            transition: background 0.2s, border-color 0.2s;
+        }
+
+        .reset-bar button:hover {
+            background: rgba(155, 93, 229, 0.12);
+            border-color: var(--violet);
+        }
+
+        /* ─── Signature Fingerprint Card ─── */
+        .sig-card {
+            display: none;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 10px;
+            padding: 1.5rem;
+            margin-top: 1.5rem;
+        }
+
+        .sig-card.visible {
+            display: block;
+        }
+
+        .sig-card-head {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+
+        .sig-card-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: var(--cyan-dim);
+            border: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .sig-card-icon svg {
+            fill: var(--cyan);
+        }
+
+        .sig-hash {
+            font-family: var(--font-body);
+            font-size: 0.7rem;
+            color: var(--cyan);
+            background: var(--bg);
+            padding: 0.6rem 0.9rem;
+            border-radius: 6px;
+            border: 1px solid var(--border-subtle);
+            word-break: break-all;
+            line-height: 1.7;
+            margin-bottom: 0.75rem;
+        }
+
+        .sig-meta {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.5rem;
+        }
+
+        .sig-meta-item {
+            font-size: 0.65rem;
+            color: var(--text-muted);
+        }
+
+        .sig-meta-item strong {
+            color: #fff;
+            display: block;
+            font-size: 0.75rem;
+            margin-top: 0.15rem;
+        }
+
+        /* ─── Feature Sections Common ─── */
+        .feature-section {
+            padding: 4rem 2rem;
+            max-width: 1280px;
+            margin: 0 auto;
+        }
+
+        .feature-section-title {
+            font-family: var(--font-head);
+            font-size: 1.4rem;
+            color: #fff;
+            margin-bottom: 0.5rem;
+        }
+
+        .feature-section-sub {
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            margin-bottom: 2rem;
+            line-height: 1.7;
+        }
+
+        .feature-section-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            font-size: 0.62rem;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            color: var(--cyan);
+            border: 1px solid var(--border);
+            background: var(--cyan-dim);
+            padding: 0.2rem 0.65rem;
+            border-radius: 99px;
+            margin-bottom: 1rem;
+        }
+
+        .feature-section-tag::before {
+            content: '';
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--cyan);
+        }
+
+        /* ─── Batch Verification ─── */
+        .batch-zone {
+            border: 2px dashed var(--border);
+            border-radius: 10px;
+            padding: 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.2s, background 0.2s;
+            min-height: 100px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+
+        .batch-zone:hover {
+            border-color: var(--violet);
+            background: rgba(155, 93, 229, 0.03);
+        }
+
+        .batch-zone input {
+            display: none;
+        }
+
+        .batch-results {
+            margin-top: 1.5rem;
+        }
+
+        .batch-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.75rem;
+        }
+
+        .batch-table th {
+            font-family: var(--font-head);
+            font-size: 0.65rem;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            padding: 0.65rem 1rem;
+            text-align: left;
+            color: var(--text-muted);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .batch-table td {
+            padding: 0.65rem 1rem;
+            border-bottom: 1px solid var(--border-subtle);
+            color: var(--text-muted);
+        }
+
+        .batch-table tr:hover td {
+            background: rgba(0, 245, 255, 0.02);
+        }
+
+        .batch-summary {
+            display: flex;
+            gap: 2rem;
+            margin-top: 1rem;
+        }
+
+        .batch-summary-item {
+            text-align: center;
+        }
+
+        .batch-summary-item .bnum {
+            font-family: var(--font-head);
+            font-size: 1.5rem;
+            color: var(--cyan);
+        }
+
+        .batch-summary-item .blbl {
+            font-size: 0.62rem;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin-top: 0.15rem;
+        }
+
+        /* ─── ZK Proof ─── */
+        .zk-panel {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+
+        .zk-left,
+        .zk-right {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 10px;
+            padding: 1.5rem;
+        }
+
+        .zk-circuit {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            margin: 1.5rem 0;
+            padding: 1rem;
+            background: var(--bg);
+            border-radius: 8px;
+            border: 1px solid var(--border-subtle);
+        }
+
+        .zk-node {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.6rem;
+            font-family: var(--font-head);
+            color: #fff;
+            transition: all 0.3s;
+        }
+
+        .zk-node.active {
+            box-shadow: 0 0 12px currentColor;
+        }
+
+        .zk-arrow {
+            color: var(--text-muted);
+            font-size: 0.8rem;
+        }
+
+        .zk-result {
+            padding: 0.75rem;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-family: var(--font-head);
+            text-align: center;
+            margin-top: 1rem;
+        }
+
+        .zk-result.verified {
+            background: rgba(0, 255, 136, 0.08);
+            border: 1px solid rgba(0, 255, 136, 0.3);
+            color: var(--green);
+        }
+
+        .zk-result.failed {
+            background: rgba(155, 93, 229, 0.08);
+            border: 1px solid rgba(155, 93, 229, 0.3);
+            color: var(--violet);
+        }
+
+        /* ─── Provenance Timeline ─── */
+        .timeline {
+            position: relative;
+            padding-left: 2rem;
+        }
+
+        .timeline::before {
+            content: '';
+            position: absolute;
+            left: 8px;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: linear-gradient(to bottom, var(--cyan), var(--violet));
+            border-radius: 2px;
+        }
+
+        .timeline-item {
+            position: relative;
+            padding-bottom: 1.5rem;
+        }
+
+        .timeline-item:last-child {
+            padding-bottom: 0;
+        }
+
+        .timeline-dot {
+            position: absolute;
+            left: -2rem;
+            top: 2px;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            border: 2px solid var(--cyan);
+            background: var(--bg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .timeline-dot.embed {
+            border-color: var(--cyan);
+        }
+
+        .timeline-dot.extract {
+            border-color: var(--violet);
+        }
+
+        .timeline-dot.zk {
+            border-color: var(--green);
+        }
+
+        .timeline-dot::after {
+            content: '';
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: inherit;
+        }
+
+        .timeline-dot.embed::after {
+            background: var(--cyan);
+        }
+
+        .timeline-dot.extract::after {
+            background: var(--violet);
+        }
+
+        .timeline-dot.zk::after {
+            background: var(--green);
+        }
+
+        .timeline-content {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 0.85rem 1rem;
+        }
+
+        .timeline-action {
+            font-family: var(--font-head);
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            margin-bottom: 0.25rem;
+        }
+
+        .timeline-action.embed {
+            color: var(--cyan);
+        }
+
+        .timeline-action.extract {
+            color: var(--violet);
+        }
+
+        .timeline-action.zk {
+            color: var(--green);
+        }
+
+        .timeline-detail {
+            font-size: 0.68rem;
+            color: var(--text-muted);
+            line-height: 1.6;
+        }
+
+        .timeline-time {
+            font-size: 0.6rem;
+            color: var(--text-muted);
+            margin-top: 0.3rem;
+            opacity: 0.6;
+        }
+
+        .timeline-empty {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.78rem;
+        }
+
+        /* ─── Cross-Platform ─── */
+        .xp-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.25rem;
+        }
+
+        .xp-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 10px;
+            padding: 1.5rem;
+            text-align: center;
+            transition: border-color 0.25s, transform 0.25s;
+        }
+
+        .xp-card:hover {
+            border-color: rgba(0, 245, 255, 0.35);
+            transform: translateY(-3px);
+        }
+
+        .xp-icon {
+            width: 56px;
+            height: 56px;
+            margin: 0 auto 1rem;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .xp-card h4 {
+            font-size: 0.9rem;
+            color: #fff;
+            margin-bottom: 0.4rem;
+        }
+
+        .xp-card p {
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            line-height: 1.7;
+        }
+
+        .xp-badge {
+            display: inline-block;
+            font-size: 0.6rem;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            padding: 0.2rem 0.6rem;
+            border-radius: 99px;
+            margin-top: 0.75rem;
+        }
+
+        @media (max-width: 768px) {
+
+            .zk-panel,
+            .xp-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .batch-summary {
+                flex-direction: column;
+                gap: 1rem;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <!-- ═══ PAGE LOADER ═══ -->
+    <div id="page-loader">
+        <div class="loader-rings">
+            <div class="loader-ring"></div>
+            <div class="loader-ring"></div>
+            <div class="loader-ring"></div>
+            <div class="loader-ring"></div>
+            <div class="loader-core"></div>
+        </div>
+        <div class="loader-pct" id="loaderPct">0<span>%</span></div>
+        <div class="loader-track">
+            <div class="loader-fill" id="loaderFill"></div>
+        </div>
+        <div class="loader-status" id="loaderStatus">Initializing DCT engine…</div>
+    </div>
+
+    <div id="loading-bar"></div>
+    <div id="cursor-dot"></div>
+    <div id="cursor-ring"></div>
+
+    <nav id="navbar">
+        <div class="nav-inner">
+            <a href="index.html" class="nav-logo">
+                <div class="nav-logo-icon"><svg viewBox="0 0 20 20">
+                        <path
+                            d="M10 1a9 9 0 1 0 0 18A9 9 0 0 0 10 1zm0 2a7 7 0 1 1 0 14A7 7 0 0 1 10 3zm0 2a5 5 0 1 0 0 10A5 5 0 0 0 10 5zm0 2a3 3 0 1 1 0 6A3 3 0 0 1 10 7zm0 1a2 2 0 1 0 0 4 2 2 0 0 0 0-4z" />
+                    </svg></div>
+                IWA<span class="accent">.v2</span>
+            </a>
+            <ul class="nav-links">
+                <li><a href="index.html">Home</a></li>
+                <li><a href="how-it-works.html">How It Works</a></li>
+                <li><a href="features.html">Features</a></li>
+                <li><a href="demo.html">Demo</a></li>
+                <li><a href="attack-proof.html">Attack Proof</a></li>
+            </ul>
+            <div class="nav-cta">
+                <a href="demo.html" class="btn btn-primary">Try Live Demo</a>
+            </div>
+            <button class="nav-hamburger" aria-label="Menu"><span></span><span></span><span></span></button>
+        </div>
+    </nav>
+
+    <!-- ═══ PAGE HERO ═══ -->
+    <div class="page-hero fade-up">
+        <div style="display:flex;align-items:center;justify-content:center;gap:0.5rem;margin-bottom:1rem;">
+            <span
+                style="width:8px;height:8px;border-radius:50%;background:var(--cyan);animation:pulse-dot 2s infinite;display:inline-block;box-shadow:0 0 6px var(--cyan);"></span>
+            <span style="font-size:0.7rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--cyan);">Live System
+                · Operational</span>
+        </div>
+        <h1 class="section-title">Reveal the <span class="highlight">Invisible</span></h1>
+        <p class="section-sub" style="margin:0 auto 2rem;">Upload any image to embed a cryptographic DCT watermark, or
+            audit an image to verify ownership by extracting its hidden signature.</p>
+        <div class="page-hero-line"></div>
+    </div>
+
+    <div class="section" style="padding-top:2.5rem;">
+        <div class="demo-layout">
+            <!-- ══ LEFT: Upload Form ══ -->
+            <div>
+                <div class="card fade-up" style="background:#060609; padding: 2rem; margin-bottom: 1.5rem;">
+                    <h3 style="color:#fff; margin-bottom: 1rem; font-size: 1.1rem;">1. Configure Signature</h3>
+                    <div style="margin-bottom: 1.5rem;">
+                        <label
+                            style="display:block; font-size:0.75rem; color:var(--text-muted); margin-bottom:0.5rem; letter-spacing:0.1em; text-transform:uppercase;">Artist
+                            Signature / Key</label>
+                        <input type="text" id="signatureInput" value="alex_torres_2024"
+                            placeholder="e.g. artist_name_2024"
+                            style="width:100%; padding:0.85rem 1rem; background:var(--bg); border:1px solid var(--border); border-radius:6px; color:#fff; font-family:var(--font-mono); font-size:0.85rem; box-sizing:border-box; outline:none; transition:border-color 0.2s;" />
+                    </div>
+
+                    <div style="margin-bottom: 1.5rem;">
+                        <label
+                            style="display:block; font-size:0.75rem; color:var(--text-muted); margin-bottom:0.5rem; letter-spacing:0.1em; text-transform:uppercase;">Select
+                            Image File</label>
+                        <div class="upload-zone" id="dropZone">
+                            <input type="file" id="imageInput" accept="image/jpeg,image/png,image/webp" />
+                            <button class="cancel-btn" id="cancelBtn" title="Remove image">✕</button>
+                            <div id="uploadIcon" style="color:var(--cyan); margin-bottom:0.5rem;">
+                                <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor"
+                                    style="display:inline-block;">
+                                    <path
+                                        d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.36 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z" />
+                                </svg>
+                            </div>
+                            <div style="font-size:0.85rem; color:#fff;" id="fileLabel">Click or drop image here</div>
+                            <div style="font-size:0.68rem; color:var(--text-muted); margin-top:0.35rem;">JPG · PNG ·
+                                WEBP</div>
+                        </div>
+                    </div>
+
+                    <div style="display:flex; gap:1rem; margin-bottom:1rem;">
+                        <button class="btn btn-primary" id="btnEmbed" style="flex:1;" disabled>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"
+                                style="margin-right:6px;">
+                                <path d="M12 2L2 7v10l10 5 10-5V7L12 2zm0 2.18L20 8.5v7l-8 4-8-4v-7l8-4.32z" />
+                            </svg>
+                            Embed Signature
+                        </button>
+                        <button class="btn btn-outline" id="btnExtract"
+                            style="flex:1; border-color:var(--violet); color:var(--violet);" disabled>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"
+                                style="margin-right:6px;">
+                                <path
+                                    d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" />
+                            </svg>
+                            Audit / Extract
+                        </button>
+                    </div>
+
+                    <!-- Reset bar -->
+                    <div class="reset-bar" id="resetBar">
+                        <span>Session active — results loaded</span>
+                        <button id="btnReset">↺ Reset Demo</button>
+                    </div>
+                </div>
+
+                <!-- Preview Area -->
+                <div class="card fade-up delay-1" id="previewCard"
+                    style="background:#060609; padding:1.5rem; text-align:center; position:relative;">
+                    <div class="scan-overlay" id="scanOverlay"></div>
+                    <div style="font-size:0.65rem; color:var(--text-muted); margin-bottom:1rem; letter-spacing:0.1em;">
+                        IMAGE PREVIEW</div>
+                    <img id="imagePreview" src="" alt="Preview"
+                        style="max-width:100%; border-radius:6px; display:none; border:1px solid var(--border-subtle); position:relative; z-index:2;" />
+                    <div id="previewPlaceholder"
+                        style="width:100%; aspect-ratio:16/9; background:var(--bg); border-radius:6px; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:0.5rem; color:var(--text-muted); font-size:0.85rem; border:1px solid var(--border-subtle);">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" style="opacity:0.3;">
+                            <path
+                                d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z" />
+                        </svg>
+                        No Image Loaded
+                    </div>
+                    <a id="downloadBtn" class="btn btn-ghost"
+                        style="margin-top:1.5rem; display:none; width:100%; justify-content:center; position:relative; z-index:2;"
+                        download="watermarked.jpg">
+                        ↓ Download Secured Image
+                    </a>
+                    <!-- Signature Fingerprint Card -->
+                    <div class="sig-card" id="sigCard">
+                        <div class="sig-card-head">
+                            <div class="sig-card-icon"><svg width="16" height="16" viewBox="0 0 24 24">
+                                    <path
+                                        d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z" />
+                                </svg></div>
+                            <div>
+                                <div style="font-size:0.72rem;color:#fff;font-family:var(--font-head);">ARTIST KEY
+                                    FINGERPRINT</div>
+                                <div style="font-size:0.6rem;color:var(--text-muted);">SHA-256 · 256-bit</div>
+                            </div>
+                        </div>
+                        <div class="sig-hash" id="sigHash">—</div>
+                        <div class="sig-meta">
+                            <div class="sig-meta-item">Algorithm<strong id="sigAlgo">—</strong></div>
+                            <div class="sig-meta-item">Bit Length<strong id="sigBits">—</strong></div>
+                            <div class="sig-meta-item">Redundancy<strong id="sigRedundancy">—</strong></div>
+                            <div class="sig-meta-item">Blocks Modified<strong id="sigBlocks">—</strong></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ══ RIGHT: Results & Terminal ══ -->
+            <div class="demo-right">
+                <!-- Verification Certificate -->
+                <div class="cert-card fade-up delay-2" id="certCard">
+                    <div class="cert-header">
+                        <div>
+                            <div class="cert-label" id="certLabel">OWNERSHIP CERTIFICATE</div>
+                            <div class="cert-name" id="certName">Pending Verification</div>
+                            <div class="cert-sub" id="certSub">Upload an image and run Audit / Extract</div>
+                        </div>
+                        <div class="cert-icon" id="certIcon">?</div>
+                    </div>
+                    <div class="cert-stamp" id="certStamp"></div>
+                </div>
+
+                <!-- Spectral Audit Results -->
+                <div class="heatmap-panel fade-up delay-3">
+                    <div class="heatmap-head">
+                        <div>
+                            <h4>SPECTRAL AUDIT RESULTS</h4>
+                            <p class="hm-sublabel">DCT FREQUENCY SCAN · BANDS 5 – 7</p>
+                        </div>
+                        <div class="status-badge status-idle" id="auditStatus">IDLE</div>
+                    </div>
+
+                    <!-- Dynamic Heatmap Grid -->
+                    <div class="hm-grid" id="hmGrid"></div>
+
+                    <!-- Confidence Bar -->
+                    <div class="conf-bar-wrap">
+                        <div class="conf-head">
+                            <span>CONFIDENCE MATCH</span>
+                            <strong id="confScore">--%</strong>
+                        </div>
+                        <div class="conf-track">
+                            <div class="conf-fill" id="confBar"></div>
+                        </div>
+                    </div>
+
+                    <!-- Stats Row -->
+                    <div class="stat-grid">
+                        <div class="stat-item">
+                            <div class="stat-label">Target Blocks</div>
+                            <div class="stat-val" id="statBlocks">--</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-label">Bands Scanned</div>
+                            <div class="stat-val" id="statBands">--</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-label">Extracted Hash</div>
+                            <div class="stat-val" id="statHash"
+                                style="font-size:0.65rem; color:var(--cyan); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                                ...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Terminal -->
+                <div class="terminal fade-up delay-4">
+                    <div class="terminal-bar">
+                        <div class="dot dot-red"></div>
+                        <div class="dot dot-yellow"></div>
+                        <div class="dot dot-green"></div>
+                        <span class="terminal-title">iwa_auditor · TERMINAL</span>
+                    </div>
+                    <div class="terminal-body"
+                        style="font-size:0.74rem; min-height:180px; max-height:240px; overflow-y:auto;"
+                        id="terminalBody">
+                        <div><span class="t-prompt">&gt;</span> <span class="t-cmd">SYSTEM ONLINE. WAITING FOR
+                                INPUT...</span></div>
+                        <div><span class="t-prompt">&gt;</span> <span class="t-cursor"></span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ QUICK SCAN — KEYLESS DETECTION ═══ -->
+    <div class="feature-section fade-up" style="border-top:1px solid var(--border-subtle);">
+        <div class="feature-section-tag">ONE-CLICK SCAN</div>
+        <h2 class="feature-section-title">Quick <span style="color:var(--green);">Scan</span></h2>
+        <p class="feature-section-sub">No key needed. Just drop any image — our AI-powered DCT bias analysis instantly
+            detects if it's watermarked and identifies the owner from the registry.</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:2rem;">
+            <div>
+                <div class="batch-zone" id="quickScanZone" onclick="document.getElementById('quickScanInput').click()"
+                    style="min-height:160px;">
+                    <input type="file" id="quickScanInput" accept="image/jpeg,image/png,image/webp" />
+                    <svg width="36" height="36" viewBox="0 0 24 24" fill="currentColor"
+                        style="color:var(--green);opacity:0.5;">
+                        <path
+                            d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" />
+                    </svg>
+                    <div style="font-size:0.92rem;color:#fff;font-family:var(--font-head);">Drop any image to scan</div>
+                    <div style="font-size:0.65rem;color:var(--text-muted);">No signature key required · Instant
+                        detection</div>
+                </div>
+                <button class="btn btn-outline" id="btnQuickScan"
+                    style="width:100%;margin-top:1rem;justify-content:center;border-color:var(--green);color:var(--green);"
+                    disabled>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="margin-right:0.4rem;">
+                        <path
+                            d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" />
+                    </svg>
+                    Run Keyless Scan
+                </button>
+            </div>
+            <div id="quickScanResults" style="display:none;">
+                <!-- Detection Status Badge -->
+                <div id="qsStatusBadge"
+                    style="padding:1rem 1.25rem;border-radius:10px;margin-bottom:1rem;display:flex;align-items:center;gap:0.75rem;">
+                    <div id="qsStatusIcon"
+                        style="width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.2rem;">
+                    </div>
+                    <div>
+                        <div id="qsStatusText" style="font-family:var(--font-head);font-size:0.85rem;"></div>
+                        <div id="qsStatusSub" style="font-size:0.65rem;color:var(--text-muted);margin-top:0.15rem;">
+                        </div>
+                    </div>
+                </div>
+                <!-- Owner Info (if identified) -->
+                <div id="qsOwnerCard"
+                    style="display:none;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:8px;padding:1rem;margin-bottom:1rem;">
+                    <div
+                        style="font-size:0.6rem;text-transform:uppercase;letter-spacing:0.12em;color:var(--text-muted);margin-bottom:0.5rem;">
+                        OWNER IDENTIFIED</div>
+                    <div style="display:flex;align-items:center;gap:0.75rem;">
+                        <div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--cyan),var(--violet));display:flex;align-items:center;justify-content:center;font-family:var(--font-head);font-size:0.8rem;color:#fff;"
+                            id="qsOwnerAvatar"></div>
+                        <div>
+                            <div id="qsOwnerName" style="font-family:var(--font-head);font-size:0.85rem;color:#fff;">
+                            </div>
+                            <div id="qsOwnerTime" style="font-size:0.6rem;color:var(--text-muted);"></div>
+                        </div>
+                    </div>
+                </div>
+                <!-- Perceptual Hash & Bias Details -->
+                <div
+                    style="background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:8px;padding:1rem;">
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;">
+                        <div>
+                            <div
+                                style="font-size:0.6rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-muted);">
+                                Bias Score</div>
+                            <div id="qsBias"
+                                style="font-family:var(--font-head);font-size:1.1rem;color:var(--cyan);margin-top:0.15rem;">
+                                —</div>
+                        </div>
+                        <div>
+                            <div
+                                style="font-size:0.6rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-muted);">
+                                Blocks Scanned</div>
+                            <div id="qsBlocks"
+                                style="font-family:var(--font-head);font-size:1.1rem;color:var(--cyan);margin-top:0.15rem;">
+                                —</div>
+                        </div>
+                    </div>
+                    <div style="margin-top:0.75rem;">
+                        <div
+                            style="font-size:0.6rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-muted);">
+                            Perceptual Hash (pHash)</div>
+                        <div id="qsPHash"
+                            style="font-family:var(--font-mono,monospace);font-size:0.72rem;color:var(--violet);background:var(--bg);padding:0.5rem 0.7rem;border-radius:5px;margin-top:0.3rem;border:1px solid var(--border-subtle);word-break:break-all;">
+                            —</div>
+                    </div>
+                    <div style="margin-top:0.75rem;">
+                        <div
+                            style="font-size:0.6rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-muted);">
+                            Extracted Watermark Hash</div>
+                        <div id="qsExtracted"
+                            style="font-family:var(--font-mono,monospace);font-size:0.62rem;color:var(--cyan);background:var(--bg);padding:0.5rem 0.7rem;border-radius:5px;margin-top:0.3rem;border:1px solid var(--border-subtle);word-break:break-all;">
+                            —</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ BATCH VERIFICATION ═══ -->
+    <div class="feature-section fade-up" style="border-top:1px solid var(--border-subtle);">
+        <div class="feature-section-tag">MOD-04</div>
+        <h2 class="feature-section-title">Batch <span style="color:var(--cyan);">Verification</span></h2>
+        <p class="feature-section-sub">Upload multiple images at once. Each is scanned for the embedded watermark
+            signature in parallel.</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:2rem;">
+            <div>
+                <div class="batch-zone" id="batchZone" onclick="document.getElementById('batchInput').click()">
+                    <input type="file" id="batchInput" accept="image/jpeg,image/png,image/webp" multiple />
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"
+                        style="color:var(--violet);opacity:0.6;">
+                        <path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z" />
+                    </svg>
+                    <div style="font-size:0.82rem;color:#fff;">Drop multiple images here</div>
+                    <div style="font-size:0.65rem;color:var(--text-muted);">or click to browse</div>
+                </div>
+                <button class="btn btn-violet" id="btnBatch" style="width:100%;margin-top:1rem;justify-content:center;"
+                    disabled>Run Batch Scan</button>
+            </div>
+            <div>
+                <div class="batch-summary" id="batchSummary" style="display:none;">
+                    <div class="batch-summary-item">
+                        <div class="bnum" id="batchTotal">0</div>
+                        <div class="blbl">Total</div>
+                    </div>
+                    <div class="batch-summary-item">
+                        <div class="bnum" id="batchDetected" style="color:var(--green);">0</div>
+                        <div class="blbl">Detected</div>
+                    </div>
+                    <div class="batch-summary-item">
+                        <div class="bnum" id="batchClean" style="color:var(--violet);">0</div>
+                        <div class="blbl">Clean</div>
+                    </div>
+                </div>
+                <div class="batch-results" id="batchResults"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ ZERO-KNOWLEDGE PROOF ═══ -->
+    <div class="feature-section fade-up" style="border-top:1px solid var(--border-subtle);">
+        <div class="feature-section-tag">MOD-06</div>
+        <h2 class="feature-section-title">Zero-Knowledge <span style="color:var(--green);">Proof</span></h2>
+        <p class="feature-section-sub">Prove ownership without revealing your private key. Provide only the SHA-256
+            fingerprint — the system verifies without ever seeing the raw signature.</p>
+        <div class="zk-panel">
+            <div class="zk-left">
+                <div
+                    style="font-size:0.72rem;color:var(--text-muted);margin-bottom:0.75rem;text-transform:uppercase;letter-spacing:0.1em;">
+                    ZK Prover</div>
+                <label style="display:block;font-size:0.68rem;color:var(--text-muted);margin-bottom:0.4rem;">TARGET HASH
+                    (from artist key fingerprint)</label>
+                <input type="text" id="zkHashInput" placeholder="Paste the SHA-256 hash here…"
+                    style="width:100%;padding:0.7rem 0.9rem;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:#fff;font-family:var(--font-mono);font-size:0.72rem;box-sizing:border-box;outline:none;" />
+                <button class="btn btn-outline" id="btnZkVerify"
+                    style="width:100%;margin-top:1rem;justify-content:center;border-color:var(--green);color:var(--green);"
+                    disabled>⬡ Run ZK Verification</button>
+                <div id="zkResult"></div>
+            </div>
+            <div class="zk-right">
+                <div
+                    style="font-size:0.72rem;color:var(--text-muted);margin-bottom:0.75rem;text-transform:uppercase;letter-spacing:0.1em;">
+                    ZK Circuit</div>
+                <div class="zk-circuit">
+                    <div class="zk-node" id="zkN1"
+                        style="background:var(--bg-surface-2);border:1px solid var(--border);">IMG</div>
+                    <div class="zk-arrow">→</div>
+                    <div class="zk-node" id="zkN2"
+                        style="background:var(--bg-surface-2);border:1px solid var(--border);">DCT</div>
+                    <div class="zk-arrow">→</div>
+                    <div class="zk-node" id="zkN3"
+                        style="background:var(--bg-surface-2);border:1px solid var(--border);">H(x)</div>
+                    <div class="zk-arrow">→</div>
+                    <div class="zk-node" id="zkN4"
+                        style="background:var(--bg-surface-2);border:1px solid var(--border);">≡?</div>
+                </div>
+                <div style="font-size:0.68rem;color:var(--text-muted);line-height:1.7;">
+                    <strong style="color:#fff;">How it works:</strong> The image's DCT coefficients are extracted → the
+                    watermark bitstream is decoded → its SHA-256 hash is computed → compared against the target hash.
+                    The raw signature key is <strong style="color:var(--green);">never revealed</strong>.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ PROVENANCE TIMELINE ═══ -->
+    <div class="feature-section fade-up" style="border-top:1px solid var(--border-subtle);">
+        <div class="feature-section-tag">MOD-07</div>
+        <h2 class="feature-section-title">Provenance <span style="color:var(--violet);">Timeline</span></h2>
+        <p class="feature-section-sub">Every embed, audit, and ZK verification is logged with a cryptographic timestamp.
+            Full chain-of-custody at a glance.</p>
+        <div style="display:grid;grid-template-columns:2fr 1fr;gap:2rem;">
+            <div class="timeline" id="timelineContainer">
+                <div class="timeline-empty" id="timelineEmpty">No events yet. Embed or audit an image to start the
+                    timeline.</div>
+            </div>
+            <div
+                style="background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:10px;padding:1.5rem;">
+                <div
+                    style="font-size:0.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:1rem;">
+                    Session Stats</div>
+                <div style="display:flex;flex-direction:column;gap:1rem;">
+                    <div>
+                        <div
+                            style="font-size:0.6rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.1em;">
+                            Total Events</div>
+                        <div style="font-family:var(--font-head);font-size:1.5rem;color:var(--cyan);" id="provTotal">0
+                        </div>
+                    </div>
+                    <div>
+                        <div
+                            style="font-size:0.6rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.1em;">
+                            Embeds</div>
+                        <div style="font-family:var(--font-head);font-size:1.5rem;color:var(--cyan);" id="provEmbeds">0
+                        </div>
+                    </div>
+                    <div>
+                        <div
+                            style="font-size:0.6rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.1em;">
+                            Audits</div>
+                        <div style="font-family:var(--font-head);font-size:1.5rem;color:var(--violet);" id="provAudits">
+                            0</div>
+                    </div>
+                    <div>
+                        <div
+                            style="font-size:0.6rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.1em;">
+                            ZK Proofs</div>
+                        <div style="font-family:var(--font-head);font-size:1.5rem;color:var(--green);" id="provZk">0
+                        </div>
+                    </div>
+                </div>
+                <button class="btn btn-ghost" id="btnRefreshProv"
+                    style="width:100%;margin-top:1.5rem;justify-content:center;font-size:0.65rem;">↻ Refresh
+                    Timeline</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ CROSS-PLATFORM DETECTION ═══ -->
+    <div class="feature-section fade-up" style="border-top:1px solid var(--border-subtle);">
+        <div class="feature-section-tag">MOD-08</div>
+        <h2 class="feature-section-title">Cross-Platform <span style="color:var(--cyan);">Detection</span></h2>
+        <p class="feature-section-sub">Our detection engine runs everywhere — browser, mobile, and server. Same
+            algorithm, same accuracy, any device.</p>
+        <div class="xp-grid">
+            <div class="xp-card">
+                <div class="xp-icon" style="background:var(--cyan-dim);border:1px solid var(--border);">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="var(--cyan)">
+                        <path
+                            d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V8h16v12z" />
+                    </svg>
+                </div>
+                <h4>Browser Extension</h4>
+                <p>Right-click any image on the web to check for IWA watermarks. Inline overlay shows detection results
+                    instantly.</p>
+                <div class="xp-badge"
+                    style="background:rgba(0,245,255,0.08);border:1px solid rgba(0,245,255,0.3);color:var(--cyan);">
+                    Chrome · Firefox · Edge</div>
+            </div>
+            <div class="xp-card">
+                <div class="xp-icon" style="background:var(--violet-dim);border:1px solid rgba(155,93,229,0.3);">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="var(--violet)">
+                        <path
+                            d="M15.5 1h-8C6.12 1 5 2.12 5 3.5v17C5 21.88 6.12 23 7.5 23h8c1.38 0 2.5-1.12 2.5-2.5v-17C18 2.12 16.88 1 15.5 1zm-4 21c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm4.5-4H7V4h9v14z" />
+                    </svg>
+                </div>
+                <h4>Mobile Scanner</h4>
+                <p>Point your camera at any printed or displayed image. Real-time DCT analysis detects watermarks in
+                    under 200ms.</p>
+                <div class="xp-badge"
+                    style="background:rgba(155,93,229,0.08);border:1px solid rgba(155,93,229,0.3);color:var(--violet);">
+                    iOS · Android</div>
+            </div>
+            <div class="xp-card">
+                <div class="xp-icon" style="background:rgba(0,255,136,0.08);border:1px solid rgba(0,255,136,0.3);">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="var(--green)">
+                        <path
+                            d="M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0l4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z" />
+                    </svg>
+                </div>
+                <h4>REST API</h4>
+                <p>Full programmatic access via HTTP. SDKs for Python, Node.js & Go. Webhook callbacks for async batch
+                    jobs.</p>
+                <div class="xp-badge"
+                    style="background:rgba(0,255,136,0.08);border:1px solid rgba(0,255,136,0.3);color:var(--green);">
+                    Latency: p99 &lt;80ms</div>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <div class="footer-inner">
+            <div class="footer-top">
+                <div class="footer-brand">
+                    <div class="nav-logo" style="margin-bottom:0.75rem;">
+                        <div class="nav-logo-icon"><svg viewBox="0 0 20 20" fill="#00F5FF">
+                                <path
+                                    d="M10 1a9 9 0 1 0 0 18A9 9 0 0 0 10 1zm0 2a7 7 0 1 1 0 14A7 7 0 0 1 10 3zm0 2a5 5 0 1 0 0 10A5 5 0 0 0 10 5zm0 2a3 3 0 1 1 0 6A3 3 0 0 1 10 7zm0 1a2 2 0 1 0 0 4 2 2 0 0 0 0-4z" />
+                            </svg></div>
+                        Invisible Watermark <span class="accent">Auditor</span>
+                    </div>
+                    <p>Forensic-grade digital IP protection. Built on DCT steganography.</p>
+                </div>
+                <div class="footer-col">
+                    <h4>Product</h4>
+                    <ul>
+                        <li><a href="features.html">Features</a></li>
+                        <li><a href="demo.html">Live Demo</a></li>
+                        <li><a href="attack-proof.html">Attack Proof</a></li>
+                        <li><a href="index.html">Pricing</a></li>
+                    </ul>
+                </div>
+                <div class="footer-col">
+                    <h4>Learn</h4>
+                    <ul>
+                        <li><a href="how-it-works.html">How It Works</a></li>
+                        <li><a href="how-it-works.html#api-docs">White Paper</a></li>
+                        <li><a href="how-it-works.html#api-docs">API Docs</a></li>
+                    </ul>
+                </div>
+                <div class="footer-col">
+                    <h4>Company</h4>
+                    <ul>
+                        <li><a href="index.html">About</a></li>
+                        <li><a href="index.html">Privacy</a></li>
+                        <li><a href="index.html">Contact</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p class="footer-copy">© 2024 <span>IWA</span>. All rights reserved.</p>
+                <div class="footer-badge">System Operational · v2.0</div>
+            </div>
+        </div>
+    </footer>
+
+    <script src="script.js"></script>
+    <script>
+        /* ═══════════════════════════════════════════════════════
+           IWA DEMO — Full Interactive Controller
+           ═══════════════════════════════════════════════════════ */
+
+        /* ── DOM refs ── */
+        const imageInput = document.getElementById('imageInput');
+        const fileLabel = document.getElementById('fileLabel');
+        const imagePreview = document.getElementById('imagePreview');
+        const previewPlaceholder = document.getElementById('previewPlaceholder');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const signatureInput = document.getElementById('signatureInput');
+        const terminalBody = document.getElementById('terminalBody');
+        const dropZone = document.getElementById('dropZone');
+        const cancelBtn = document.getElementById('cancelBtn');
+        const btnEmbed = document.getElementById('btnEmbed');
+        const btnExtract = document.getElementById('btnExtract');
+        const btnReset = document.getElementById('btnReset');
+        const resetBar = document.getElementById('resetBar');
+        const scanOverlay = document.getElementById('scanOverlay');
+        const hmGrid = document.getElementById('hmGrid');
+        const confBar = document.getElementById('confBar');
+        const confScore = document.getElementById('confScore');
+        const auditStatus = document.getElementById('auditStatus');
+        const certCard = document.getElementById('certCard');
+        const certLabel = document.getElementById('certLabel');
+        const certName = document.getElementById('certName');
+        const certSub = document.getElementById('certSub');
+        const certIcon = document.getElementById('certIcon');
+        const certStamp = document.getElementById('certStamp');
+        const statBlocks = document.getElementById('statBlocks');
+        const statBands = document.getElementById('statBands');
+        const statHash = document.getElementById('statHash');
+        const uploadIcon = document.getElementById('uploadIcon');
+
+        const API_BASE = 'http://localhost:8000/api';
+
+        /* Track watermarked blob from embed so Audit/Extract uses it */
+        let watermarkedBlob = null;
+
+        /* ── Build Heatmap Grid ── */
+        const COLS = 24, ROWS = 4;
+        const cells = [];
+        for (let i = 0; i < COLS * ROWS; i++) {
+            const c = document.createElement('div');
+            c.className = 'hm-cell';
+            hmGrid.appendChild(c);
+            cells.push(c);
+        }
+
+        let heatmapInterval = null;
+
+        function startHeatmap() {
+            clearInterval(heatmapInterval);
+            heatmapInterval = setInterval(() => {
+                const n = Math.floor(Math.random() * 8) + 4;
+                for (let i = 0; i < n; i++) {
+                    const idx = Math.floor(Math.random() * cells.length);
+                    const intensity = Math.random();
+                    if (intensity > 0.75) {
+                        cells[idx].style.background = `rgba(0, 245, 255, ${0.6 + intensity * 0.4})`;
+                        cells[idx].style.boxShadow = `0 0 4px rgba(0,245,255,0.5)`;
+                    } else if (intensity > 0.4) {
+                        cells[idx].style.background = `rgba(155, 93, 229, ${0.3 + intensity * 0.4})`;
+                        cells[idx].style.boxShadow = '';
+                    } else {
+                        cells[idx].style.background = `rgba(255,255,255,${intensity * 0.15})`;
+                        cells[idx].style.boxShadow = '';
+                    }
+                }
+            }, 80);
+        }
+
+        function stopHeatmap(detected) {
+            clearInterval(heatmapInterval);
+            // Settle into a final pattern
+            cells.forEach((c, i) => {
+                if (detected) {
+                    const col = i % COLS;
+                    const bright = col > 14;
+                    c.style.background = bright
+                        ? `rgba(0, 255, 136, ${0.25 + Math.random() * 0.5})`
+                        : `rgba(0, 245, 255, ${0.05 + Math.random() * 0.2})`;
+                    c.style.boxShadow = bright ? '0 0 3px rgba(0,255,136,0.4)' : '';
+                } else {
+                    c.style.background = `rgba(155,93,229,${0.05 + Math.random() * 0.15})`;
+                    c.style.boxShadow = '';
+                }
+            });
+        }
+
+        function resetHeatmap() {
+            clearInterval(heatmapInterval);
+            cells.forEach(c => { c.style.background = 'rgba(255,255,255,0.04)'; c.style.boxShadow = ''; });
+        }
+
+        /* ── Terminal helpers ── */
+        function termLog(msg, type = 'output') {
+            const time = new Date().toTimeString().slice(0, 8);
+            const map = {
+                warn: { color: 'var(--violet)', prefix: '!' },
+                success: { color: 'var(--green)', prefix: '✓' },
+                cmd: { color: 'var(--cyan)', prefix: '>' },
+                output: { color: 'var(--text-muted)', prefix: '—' },
+            };
+            const { color, prefix } = map[type] || map.output;
+
+            const div = document.createElement('div');
+            if (type === 'cmd') {
+                div.innerHTML = `<span class="t-prompt">&gt;</span> <span class="t-cmd">${msg}</span>`;
+            } else {
+                div.innerHTML = `<span style="color:var(--text-muted);margin-right:6px;">${time}</span><span style="color:${color};margin-right:6px;">${prefix}</span>${msg}`;
+            }
+            terminalBody.insertBefore(div, terminalBody.lastElementChild);
+            terminalBody.scrollTop = terminalBody.scrollHeight;
+        }
+
+        /* ── Set button state ── */
+        function setAuditStatus(state, text) {
+            auditStatus.textContent = text;
+            auditStatus.className = `status-badge status-${state}`;
+        }
+
+        /* ── Show/hide file in zone ── */
+        function setFileLoaded(name) {
+            fileLabel.textContent = name;
+            dropZone.classList.add('has-file');
+            cancelBtn.classList.add('visible');
+            uploadIcon.style.display = 'none';
+            btnEmbed.disabled = false;
+            btnExtract.disabled = false;
+        }
+
+        function clearFile() {
+            imageInput.value = '';
+            watermarkedBlob = null;
+            fileLabel.textContent = 'Click or drop image here';
+            dropZone.classList.remove('has-file');
+            cancelBtn.classList.remove('visible');
+            uploadIcon.style.display = 'block';
+            btnEmbed.disabled = true;
+            btnExtract.disabled = true;
+            imagePreview.src = '';
+            imagePreview.style.display = 'none';
+            previewPlaceholder.style.display = 'flex';
+            downloadBtn.style.display = 'none';
+            downloadBtn.href = '';
+        }
+
+        /* ── Full demo reset ── */
+        function resetDemo() {
+            clearFile();
+            resetHeatmap();
+            scanOverlay.classList.remove('active');
+
+            confScore.textContent = '--%';
+            confBar.style.width = '0%';
+            statBlocks.textContent = '--';
+            statBands.textContent = '--';
+            statHash.textContent = '...';
+            setAuditStatus('idle', 'IDLE');
+
+            certCard.className = 'cert-card fade-up delay-2';
+            certLabel.textContent = 'OWNERSHIP CERTIFICATE';
+            certLabel.style.color = '';
+            certName.textContent = 'Pending Verification';
+            certSub.textContent = 'Upload an image and run Audit / Extract';
+            certIcon.textContent = '?';
+            certIcon.className = 'cert-icon';
+            certStamp.className = 'cert-stamp';
+            certStamp.textContent = '';
+
+            resetBar.classList.remove('visible');
+            terminalBody.innerHTML = `<div><span class="t-prompt">&gt;</span> <span class="t-cmd">DEMO RESET. SYSTEM READY.</span></div><div><span class="t-prompt">&gt;</span> <span class="t-cursor"></span></div>`;
+        }
+
+        /* ── Image File Load ── */
+        function handleFileLoad(file) {
+            if (!file) return;
+            setFileLoaded(file.name);
+            const url = URL.createObjectURL(file);
+            imagePreview.src = url;
+            imagePreview.style.display = 'block';
+            previewPlaceholder.style.display = 'none';
+            downloadBtn.style.display = 'none';
+            termLog(`Loaded: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`);
+        }
+
+        /* ── Event: file input change ── */
+        imageInput.addEventListener('change', e => handleFileLoad(e.target.files[0]));
+
+        /* ── Event: drag-and-drop ── */
+        dropZone.addEventListener('dragover', e => {
+            e.preventDefault();
+            dropZone.classList.add('drag-over');
+        });
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+        dropZone.addEventListener('drop', e => {
+            e.preventDefault();
+            dropZone.classList.remove('drag-over');
+            const file = e.dataTransfer.files[0];
+            if (file && file.type.startsWith('image/')) {
+                handleFileLoad(file);
+            } else {
+                termLog('Invalid file type. Please drop a JPEG, PNG or WEBP image.', 'warn');
+            }
+        });
+
+        /* ── Event: cancel button ── */
+        cancelBtn.addEventListener('click', e => {
+            e.stopPropagation();
+            e.preventDefault();
+            clearFile();
+            termLog('Image removed from session.', 'warn');
+        });
+
+        /* ── Event: reset ── */
+        btnReset.addEventListener('click', resetDemo);
+
+        /* ─────────────────────────────────
+           EMBED
+        ───────────────────────────────── */
+        btnEmbed.addEventListener('click', async () => {
+            const file = imageInput.files[0];
+            const sig = signatureInput.value.trim();
+            if (!file) return termLog('No image selected.', 'warn');
+            if (!sig) return termLog('Signature key cannot be empty.', 'warn');
+
+            btnEmbed.disabled = true;
+            btnEmbed.classList.add('btn-loading');
+            termLog(`EMBED — target: ${file.name} · sig: "${sig}"`, 'cmd');
+            termLog('Generating 256-bit HMAC payload…');
+            termLog('Applying block-wise 8x8 DCT decomposition…');
+
+            const fd = new FormData();
+            fd.append('image', file);
+            fd.append('signature', sig);
+
+            try {
+                const res = await fetch(`${API_BASE}/embed`, { method: 'POST', body: fd });
+                if (!res.ok) throw new Error(await res.text());
+
+                /* Read signature info from response headers */
+                const sigHash = res.headers.get('X-Signature-Hash');
+                const sigBitLen = res.headers.get('X-Bit-Length');
+                const sigAlgorithm = res.headers.get('X-Algorithm');
+                const sigRedundancy = res.headers.get('X-Redundancy');
+
+                const blob = await res.blob();
+                watermarkedBlob = blob;  // store so Audit/Extract can use it
+                const url = URL.createObjectURL(blob);
+
+                imagePreview.src = url;
+                imagePreview.style.display = 'block';
+                previewPlaceholder.style.display = 'none';
+                downloadBtn.style.display = 'flex';
+                downloadBtn.href = url;
+
+                termLog('Frequency coefficients modified in HF bands.', 'output');
+                termLog(`IDCT reconstruction: 100% complete.`, 'success');
+                termLog(`Signature "${sig}" embedded successfully.`, 'success');
+                termLog('Watermarked image ready — click Audit / Extract to verify.', 'output');
+
+                resetBar.classList.add('visible');
+
+                /* Show signature fingerprint card */
+                const sigCard = document.getElementById('sigCard');
+                if (sigCard && sigHash) {
+                    document.getElementById('sigHash').textContent = sigHash;
+                    document.getElementById('sigAlgo').textContent = sigAlgorithm || 'SHA-256 → DCT-HF-5,5';
+                    document.getElementById('sigBits').textContent = (sigBitLen || '256') + ' bits';
+                    document.getElementById('sigRedundancy').textContent = sigRedundancy || 'block-cyclic';
+                    document.getElementById('sigBlocks').textContent = 'All 8×8 blocks';
+                    sigCard.classList.add('visible');
+                    termLog(`Artist key fingerprint: ${sigHash.slice(0, 16)}…`, 'success');
+                }
+
+                /* Refresh provenance timeline */
+                if (typeof refreshProvenance === 'function') refreshProvenance();
+            } catch (err) {
+                const msg = err.message === 'Failed to fetch'
+                    ? 'Cannot reach backend. Run: cd backend && python main.py'
+                    : err.message;
+                termLog(`EMBED ERROR: ${msg}`, 'warn');
+            } finally {
+                btnEmbed.disabled = false;
+                btnEmbed.classList.remove('btn-loading');
+            }
+        });
+
+        /* ─────────────────────────────────
+           EXTRACT / AUDIT
+        ───────────────────────────────── */
+        btnExtract.addEventListener('click', async () => {
+            const file = imageInput.files[0];
+            const sig = signatureInput.value.trim();
+            if (!file) return termLog('No image selected.', 'warn');
+            if (!sig) return termLog('Signature key cannot be empty.', 'warn');
+
+            /* Lock UI */
+            btnExtract.disabled = true;
+            btnExtract.classList.add('btn-loading');
+            confBar.style.width = '0%';
+            confScore.textContent = 'Scanning…';
+            setAuditStatus('scanning', 'SCANNING');
+            scanOverlay.classList.add('active');
+            startHeatmap();
+
+            termLog(`AUDIT — target: ${file.name}`, 'cmd');
+            termLog('Decomposing image into 8×8 DCT blocks…');
+            termLog('Probing frequency bands [5, 6, 7]…');
+
+            /* Use watermarked blob (from embed) if available, otherwise use raw file */
+            const imageSource = watermarkedBlob
+                ? new File([watermarkedBlob], 'watermarked.jpg', { type: 'image/jpeg' })
+                : file;
+
+            if (watermarkedBlob) {
+                termLog('Using in-session watermarked image for audit…', 'output');
+            }
+
+            const fd = new FormData();
+            fd.append('image', imageSource);
+            fd.append('signature', sig);
+
+            try {
+                const res = await fetch(`${API_BASE}/extract`, { method: 'POST', body: fd });
+                if (!res.ok) throw new Error(await res.text());
+                const data = await res.json();
+
+                const detected = data.detected;
+                const confidence = parseFloat(data.confidence ?? 0);
+                const blocksScanned = data.target_blocks_scanned ?? data.blocks_scanned ?? 65536;
+                const hash = data.extracted_hash || '--';
+
+                termLog(`Scanned ${blocksScanned.toLocaleString()} high-frequency coefficients.`);
+                termLog(`Cross-correlation score: ${confidence.toFixed(1)}%`);
+
+                /* Stop animations */
+                scanOverlay.classList.remove('active');
+                stopHeatmap(detected);
+
+                /* Update stats */
+                setTimeout(() => {
+                    confBar.style.width = confidence + '%';
+                    confScore.textContent = confidence.toFixed(1) + '%';
+                }, 100);
+                statBlocks.textContent = blocksScanned.toLocaleString();
+                statBands.textContent = '5, 6, 7';
+                statHash.textContent = hash;
+
+                if (detected) {
+                    /* ── VERIFIED ── */
+                    setAuditStatus('detected', 'DETECTED');
+                    certCard.className = 'cert-card fade-up delay-2 state-verified';
+                    certLabel.textContent = 'OWNERSHIP CERTIFICATE';
+                    certLabel.style.color = 'var(--green)';
+                    certName.textContent = sig;
+                    certSub.textContent = `Correlation: ${confidence.toFixed(1)}% · Blocks: ${blocksScanned.toLocaleString()}`;
+                    certIcon.textContent = '✓';
+                    certIcon.className = 'cert-icon verified';
+                    certStamp.className = 'cert-stamp verified';
+                    certStamp.textContent = '⬡ Cryptographic Ownership Verified';
+
+                    termLog('SPECTRAL ANOMALY DETECTED — pattern matches signature.', 'warn');
+                    termLog(`Confidence ${confidence.toFixed(1)}% — ABOVE THRESHOLD.`);
+                    termLog(`OWNERSHIP CONFIRMED: "${sig}"`, 'success');
+                } else {
+                    /* ── CLEAN ── */
+                    setAuditStatus('clean', 'CLEAN');
+                    certCard.className = 'cert-card fade-up delay-2 state-clean';
+                    certLabel.textContent = 'AUDIT RESULT';
+                    certLabel.style.color = 'var(--violet)';
+                    certName.textContent = 'No Matching Signature';
+                    certSub.textContent = `Signature absent or image has not been watermarked.`;
+                    certIcon.textContent = '✗';
+                    certIcon.className = 'cert-icon clean';
+                    certStamp.className = 'cert-stamp clean';
+                    certStamp.textContent = '⬡ No Watermark Detected';
+
+                    termLog(`Confidence ${confidence.toFixed(1)}% — BELOW THRESHOLD.`, 'warn');
+                    termLog('No covert signature found in frequency domain.', 'output');
+                }
+
+                resetBar.classList.add('visible');
+            } catch (err) {
+                scanOverlay.classList.remove('active');
+                stopHeatmap(false);
+                setAuditStatus('idle', 'ERROR');
+                const msg = err.message === 'Failed to fetch'
+                    ? 'Cannot reach backend. Start the server: cd backend && python main.py'
+                    : err.message;
+                termLog(`AUDIT ERROR: ${msg}`, 'warn');
+            } finally {
+                btnExtract.disabled = false;
+                btnExtract.classList.remove('btn-loading');
+            }
+        });
+
+        /* ─────────────────────────────────
+           QUICK SCAN (KEYLESS DETECTION)
+        ───────────────────────────────── */
+        const quickScanInput = document.getElementById('quickScanInput');
+        const btnQuickScan = document.getElementById('btnQuickScan');
+        let quickScanFile = null;
+
+        quickScanInput.addEventListener('change', e => {
+            quickScanFile = e.target.files[0];
+            if (quickScanFile) {
+                btnQuickScan.disabled = false;
+                document.querySelector('#quickScanZone div[style*="0.92rem"]').textContent = quickScanFile.name;
+            }
+        });
+
+        btnQuickScan.addEventListener('click', async () => {
+            if (!quickScanFile) return;
+            btnQuickScan.disabled = true;
+            btnQuickScan.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="margin-right:0.4rem;animation:spin 1s linear infinite;"><path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/></svg> Scanning…`;
+
+            const fd = new FormData();
+            fd.append('image', quickScanFile);
+
+            try {
+                const res = await fetch(`${API_BASE.replace('/api', '')}/api/blind-detect`, { method: 'POST', body: fd });
+                if (!res.ok) throw new Error(await res.text());
+                const data = await res.json();
+
+                const resultsDiv = document.getElementById('quickScanResults');
+                resultsDiv.style.display = 'block';
+
+                const badge = document.getElementById('qsStatusBadge');
+                const icon = document.getElementById('qsStatusIcon');
+                const text = document.getElementById('qsStatusText');
+                const sub = document.getElementById('qsStatusSub');
+
+                if (data.is_watermarked) {
+                    badge.style.background = 'rgba(0, 255, 136, 0.08)';
+                    badge.style.border = '1px solid rgba(0, 255, 136, 0.3)';
+                    icon.style.background = 'rgba(0, 255, 136, 0.15)';
+                    icon.textContent = '🛡';
+                    text.style.color = 'var(--green)';
+                    text.textContent = 'WATERMARK DETECTED';
+                    sub.textContent = `Bias score: ${data.bias_score}% — strong non-random pattern found in DCT coefficients`;
+                } else {
+                    badge.style.background = 'rgba(155, 93, 229, 0.08)';
+                    badge.style.border = '1px solid rgba(155, 93, 229, 0.3)';
+                    icon.style.background = 'rgba(155, 93, 229, 0.15)';
+                    icon.textContent = '○';
+                    text.style.color = 'var(--violet)';
+                    text.textContent = 'NO WATERMARK FOUND';
+                    sub.textContent = `Bias score: ${data.bias_score}% — DCT coefficients show random distribution`;
+                }
+
+                // Owner identification
+                const ownerCard = document.getElementById('qsOwnerCard');
+                if (data.owner_identified) {
+                    ownerCard.style.display = 'block';
+                    document.getElementById('qsOwnerAvatar').textContent = data.owner_name.charAt(0).toUpperCase();
+                    document.getElementById('qsOwnerName').textContent = data.owner_name;
+                    const regTime = data.registered_at ? new Date(data.registered_at * 1000).toLocaleString() : 'Unknown';
+                    document.getElementById('qsOwnerTime').textContent = `Registered: ${regTime}`;
+                } else {
+                    ownerCard.style.display = 'none';
+                }
+
+                // Technical details
+                document.getElementById('qsBias').textContent = data.bias_score + '%';
+                document.getElementById('qsBlocks').textContent = (data.blocks_scanned || 0).toLocaleString();
+                document.getElementById('qsPHash').textContent = data.phash || '—';
+                document.getElementById('qsExtracted').textContent = data.extracted_hash || '—';
+
+                refreshProvenance();
+            } catch (err) {
+                document.getElementById('quickScanResults').style.display = 'block';
+                document.getElementById('qsStatusBadge').innerHTML = `<div style="color:var(--violet);font-size:0.78rem;">Error: ${err.message}</div>`;
+            } finally {
+                btnQuickScan.disabled = false;
+                btnQuickScan.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="margin-right:0.4rem;"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg> Run Keyless Scan`;
+            }
+        });
+
+        /* ─────────────────────────────────
+           BATCH VERIFICATION
+        ───────────────────────────────── */
+        const batchInput = document.getElementById('batchInput');
+        const btnBatch = document.getElementById('btnBatch');
+        let batchFiles = [];
+
+        batchInput.addEventListener('change', e => {
+            batchFiles = Array.from(e.target.files);
+            if (batchFiles.length > 0) {
+                btnBatch.disabled = false;
+                document.querySelector('#batchZone div[style*="0.82rem"]').textContent = `${batchFiles.length} file(s) selected`;
+            }
+        });
+
+        btnBatch.addEventListener('click', async () => {
+            const sig = signatureInput.value.trim();
+            if (!sig) return alert('Set a signature key first.');
+            if (batchFiles.length === 0) return;
+
+            btnBatch.disabled = true;
+            btnBatch.textContent = 'Scanning…';
+
+            const fd = new FormData();
+            batchFiles.forEach(f => fd.append('images', f));
+            fd.append('signature', sig);
+
+            try {
+                const res = await fetch(`${API_BASE}/batch-extract`, { method: 'POST', body: fd });
+                if (!res.ok) throw new Error(await res.text());
+                const data = await res.json();
+
+                document.getElementById('batchSummary').style.display = 'flex';
+                document.getElementById('batchTotal').textContent = data.total;
+                document.getElementById('batchDetected').textContent = data.detected;
+                document.getElementById('batchClean').textContent = data.clean;
+
+                let html = '<table class="batch-table"><thead><tr><th>File</th><th>Status</th><th>Confidence</th><th>Hash</th></tr></thead><tbody>';
+                data.results.forEach(r => {
+                    const status = r.detected
+                        ? '<span style="color:var(--green);">✓ DETECTED</span>'
+                        : '<span style="color:var(--violet);">✗ CLEAN</span>';
+                    html += `<tr><td style="color:#fff;">${r.filename}</td><td>${status}</td><td>${parseFloat(r.confidence).toFixed(1)}%</td><td style="font-size:0.62rem;color:var(--cyan);">${(r.extracted_hash || '').slice(0, 16)}…</td></tr>`;
+                });
+                html += '</tbody></table>';
+                document.getElementById('batchResults').innerHTML = html;
+                refreshProvenance();
+            } catch (err) {
+                document.getElementById('batchResults').innerHTML = `<div style="color:var(--violet);font-size:0.78rem;">Error: ${err.message}</div>`;
+            } finally {
+                btnBatch.disabled = false;
+                btnBatch.textContent = 'Run Batch Scan';
+            }
+        });
+
+        /* ─────────────────────────────────
+           ZERO-KNOWLEDGE PROOF
+        ───────────────────────────────── */
+        const zkHashInput = document.getElementById('zkHashInput');
+        const btnZkVerify = document.getElementById('btnZkVerify');
+
+        zkHashInput.addEventListener('input', () => {
+            btnZkVerify.disabled = !zkHashInput.value.trim() || !watermarkedBlob;
+        });
+
+        btnZkVerify.addEventListener('click', async () => {
+            const hash = zkHashInput.value.trim();
+            if (!hash || !watermarkedBlob) return;
+
+            btnZkVerify.disabled = true;
+            btnZkVerify.textContent = 'Verifying…';
+
+            /* Animate ZK circuit nodes */
+            const nodes = ['zkN1', 'zkN2', 'zkN3', 'zkN4'];
+            for (let i = 0; i < nodes.length; i++) {
+                const n = document.getElementById(nodes[i]);
+                n.classList.add('active');
+                n.style.borderColor = 'var(--green)';
+                n.style.boxShadow = '0 0 12px var(--green)';
+                await new Promise(r => setTimeout(r, 400));
+            }
+
+            const fd = new FormData();
+            fd.append('image', new File([watermarkedBlob], 'watermarked.jpg', { type: 'image/jpeg' }));
+            fd.append('target_hash', hash);
+
+            try {
+                const res = await fetch(`${API_BASE}/zk-verify`, { method: 'POST', body: fd });
+                if (!res.ok) throw new Error(await res.text());
+                const data = await res.json();
+
+                const resultEl = document.getElementById('zkResult');
+                if (data.zk_verified) {
+                    resultEl.innerHTML = '<div class="zk-result verified">⬡ ZK PROOF VERIFIED — Ownership confirmed without key revelation</div>';
+                } else {
+                    resultEl.innerHTML = '<div class="zk-result failed">✗ ZK PROOF FAILED — Hash mismatch. Ownership not proven.</div>';
+                }
+                refreshProvenance();
+            } catch (err) {
+                document.getElementById('zkResult').innerHTML = `<div class="zk-result failed">Error: ${err.message}</div>`;
+            } finally {
+                btnZkVerify.disabled = false;
+                btnZkVerify.textContent = '⬡ Run ZK Verification';
+                /* Reset circuit nodes after a delay */
+                setTimeout(() => {
+                    nodes.forEach(id => {
+                        const n = document.getElementById(id);
+                        n.classList.remove('active');
+                        n.style.borderColor = 'var(--border)';
+                        n.style.boxShadow = 'none';
+                    });
+                }, 3000);
+            }
+        });
+
+        /* ─────────────────────────────────
+           PROVENANCE TIMELINE
+        ───────────────────────────────── */
+        async function refreshProvenance() {
+            try {
+                const res = await fetch(`${API_BASE.replace('/api', '')}/api/provenance`);
+                if (!res.ok) return;
+                const data = await res.json();
+                const events = data.events || [];
+                const container = document.getElementById('timelineContainer');
+                const empty = document.getElementById('timelineEmpty');
+
+                if (events.length === 0) {
+                    if (empty) empty.style.display = 'block';
+                    return;
+                }
+                if (empty) empty.style.display = 'none';
+
+                /* Remove old items but keep empty placeholder */
+                container.querySelectorAll('.timeline-item').forEach(el => el.remove());
+
+                let embeds = 0, audits = 0, zks = 0;
+                events.slice().reverse().forEach(ev => {
+                    const action = ev.action || 'unknown';
+                    const cls = action.includes('embed') ? 'embed' : action.includes('zk') ? 'zk' : 'extract';
+                    if (cls === 'embed') embeds++;
+                    else if (cls === 'zk') zks++;
+                    else audits++;
+
+                    const time = ev.timestamp ? new Date(ev.timestamp * 1000).toLocaleTimeString() : '—';
+                    let detail = '';
+                    if (ev.filename) detail += `File: ${ev.filename}`;
+                    if (ev.confidence !== undefined) detail += ` · Conf: ${parseFloat(ev.confidence).toFixed(1)}%`;
+                    if (ev.detected !== undefined) detail += ` · ${ev.detected ? 'Detected' : 'Clean'}`;
+                    if (ev.zk_verified !== undefined) detail += ` · ${ev.zk_verified ? 'Verified ✓' : 'Failed ✗'}`;
+                    if (ev.signature_hash) detail += ` · Hash: ${ev.signature_hash.slice(0, 12)}…`;
+
+                    const item = document.createElement('div');
+                    item.className = 'timeline-item';
+                    item.innerHTML = `<div class="timeline-dot ${cls}"></div><div class="timeline-content"><div class="timeline-action ${cls}">${action.toUpperCase()}</div><div class="timeline-detail">${detail}</div><div class="timeline-time">${time}</div></div>`;
+                    container.appendChild(item);
+                });
+
+                document.getElementById('provTotal').textContent = events.length;
+                document.getElementById('provEmbeds').textContent = embeds;
+                document.getElementById('provAudits').textContent = audits;
+                document.getElementById('provZk').textContent = zks;
+            } catch (e) { /* silent */ }
+        }
+
+        document.getElementById('btnRefreshProv').addEventListener('click', refreshProvenance);
+        /* Auto-refresh on page load */
+        refreshProvenance();
+    </script>
+</body>
+
+</html>

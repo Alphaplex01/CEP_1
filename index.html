@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Invisible Watermark Auditor — Home</title>
+  <meta name="description"
+    content="Embed invisible, AI-proof watermarks into your images using frequency-domain steganography. Prove ownership forever." />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    /* ─── Home-specific ─── */
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.7rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      border: 1px solid var(--border);
+      background: var(--cyan-dim);
+      padding: 0.3rem 0.9rem;
+      border-radius: 99px;
+      margin-bottom: 1.5rem;
+    }
+
+    .hero-eyebrow::before {
+      content: '';
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--cyan);
+      animation: pulse-dot 2s infinite;
+    }
+
+    .hero-title {
+      font-family: var(--font-head);
+      font-size: clamp(2.6rem, 6vw, 5rem);
+      font-weight: 700;
+      line-height: 1.1;
+      color: #fff;
+      letter-spacing: -0.03em;
+      margin-bottom: 1.5rem;
+    }
+
+    .hero-title .line2 {
+      color: var(--cyan);
+      display: block;
+    }
+
+    .hero-desc {
+      font-size: 0.95rem;
+      color: var(--text-muted);
+      max-width: 520px;
+      line-height: 1.9;
+      margin-bottom: 2.5rem;
+    }
+
+    .hero-actions {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-bottom: 4rem;
+    }
+
+    .hero-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1.5rem;
+      max-width: 560px;
+    }
+
+    .hero-stat {
+      padding: 1.25rem;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+    }
+
+    .hero-stat .num {
+      font-family: var(--font-head);
+      font-size: 1.9rem;
+      font-weight: 700;
+      color: var(--cyan);
+    }
+
+    .hero-stat .lbl {
+      font-size: 0.68rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-top: 0.2rem;
+    }
+
+    /* Hero right visual */
+    .hero-visual {
+      position: relative;
+      width: 100%;
+      height: 440px;
+    }
+
+    .hero-visual-card {
+      position: absolute;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem 1.5rem;
+    }
+
+    .hero-visual-card.main {
+      top: 0;
+      right: 0;
+      width: 340px;
+      box-shadow: 0 0 40px rgba(0, 245, 255, 0.07);
+    }
+
+    .hero-visual-card.secondary {
+      bottom: 30px;
+      right: 40px;
+      width: 260px;
+      background: #0c0c14;
+      border-color: rgba(155, 93, 229, 0.3);
+      box-shadow: 0 0 30px rgba(155, 93, 229, 0.07);
+    }
+
+    .img-placeholder {
+      width: 100%;
+      height: 180px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, #141420, #1d1d2e);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .img-placeholder::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background:
+        repeating-linear-gradient(45deg, transparent, transparent 6px, rgba(0, 245, 255, 0.03) 6px, rgba(0, 245, 255, 0.03) 7px);
+    }
+
+    .img-placeholder svg {
+      opacity: 0.2;
+    }
+
+    .img-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 0.75rem;
+    }
+
+    .img-label span {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+
+    .img-tag {
+      font-size: 0.65rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      border: 1px solid var(--border);
+      background: var(--cyan-dim);
+      padding: 0.15rem 0.5rem;
+      border-radius: 99px;
+    }
+
+    .wm-badge {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.75rem;
+      padding: 0.5rem 0.75rem;
+      background: rgba(0, 255, 136, 0.05);
+      border: 1px solid rgba(0, 255, 136, 0.2);
+      border-radius: 6px;
+    }
+
+    .wm-badge-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+    }
+
+    .wm-badge span {
+      font-size: 0.7rem;
+      color: var(--green);
+      letter-spacing: 0.05em;
+    }
+
+    .freq-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 3px;
+      height: 60px;
+      margin-top: 0.75rem;
+    }
+
+    .freq-bar {
+      flex: 1;
+      border-radius: 2px 2px 0 0;
+      background: linear-gradient(to top, var(--cyan), var(--violet));
+      opacity: 0.7;
+    }
+
+    /* Home features strip */
+    .home-features {
+      background: var(--bg-surface);
+      border-top: 1px solid var(--border-subtle);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    /* How-it-works mini strip */
+    .process-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 2px;
+    }
+
+    .process-card {
+      padding: 2.5rem 2rem;
+      position: relative;
+      border-right: 1px solid var(--border-subtle);
+    }
+
+    .process-card:last-child {
+      border-right: none;
+    }
+
+    .process-card::before {
+      content: attr(data-num);
+      position: absolute;
+      top: 1.5rem;
+      right: 1.5rem;
+      font-family: var(--font-head);
+      font-size: 3rem;
+      font-weight: 700;
+      color: rgba(0, 245, 255, 0.04);
+      line-height: 1;
+    }
+
+    /* CTA banner */
+    .cta-banner {
+      background: linear-gradient(135deg, rgba(0, 245, 255, 0.04), rgba(155, 93, 229, 0.05));
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4rem 3rem;
+      text-align: center;
+    }
+
+    .cta-banner h2 {
+      font-size: clamp(1.5rem, 3vw, 2.5rem);
+      color: #fff;
+      margin-bottom: 0.75rem;
+    }
+
+    .cta-banner p {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      margin-bottom: 2rem;
+    }
+
+    @media (max-width: 1024px) {
+      .hero-layout {
+        flex-direction: column;
+      }
+
+      .hero-visual {
+        height: 280px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .hero-stats {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .process-strip {
+        grid-template-columns: 1fr;
+      }
+
+      .process-card {
+        border-right: none;
+        border-bottom: 1px solid var(--border-subtle);
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- ═══ PAGE LOADER ═══ -->
+  <div id="page-loader">
+    <div class="loader-rings">
+      <div class="loader-ring"></div>
+      <div class="loader-ring"></div>
+      <div class="loader-ring"></div>
+      <div class="loader-ring"></div>
+      <div class="loader-core"></div>
+    </div>
+    <div class="loader-pct" id="loaderPct">0<span>%</span></div>
+    <div class="loader-track">
+      <div class="loader-fill" id="loaderFill"></div>
+    </div>
+    <div class="loader-status" id="loaderStatus">Initializing DCT engine…</div>
+  </div>
+
+  <div id="loading-bar"></div>
+  <div id="cursor-dot"></div>
+  <div id="cursor-ring"></div>
+
+  <!-- ═══ NAVBAR ═══ -->
+  <nav id="navbar">
+    <div class="nav-inner">
+      <a href="index.html" class="nav-logo">
+        <div class="nav-logo-icon">
+          <svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+            <path
+              d="M10 1a9 9 0 1 0 0 18A9 9 0 0 0 10 1zm0 2a7 7 0 1 1 0 14A7 7 0 0 1 10 3zm0 2a5 5 0 1 0 0 10A5 5 0 0 0 10 5zm0 2a3 3 0 1 1 0 6A3 3 0 0 1 10 7zm0 1a2 2 0 1 0 0 4 2 2 0 0 0 0-4z" />
+          </svg>
+        </div>
+        IWA<span class="accent">.v2</span>
+      </a>
+      <ul class="nav-links">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="how-it-works.html">How It Works</a></li>
+        <li><a href="features.html">Features</a></li>
+        <li><a href="demo.html">Demo</a></li>
+        <li><a href="attack-proof.html">Attack Proof</a></li>
+      </ul>
+      <div class="nav-cta">
+        <a href="demo.html" class="btn btn-primary">Try Live Demo</a>
+      </div>
+      <button class="nav-hamburger" aria-label="Menu">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ═══ HERO ═══ -->
+  <section class="hero-section">
+    <div class="hero-bg">
+      <div class="hero-grid"></div>
+      <div class="hero-orb hero-orb-1"></div>
+      <div class="hero-orb hero-orb-2"></div>
+    </div>
+    <div class="hero-inner">
+      <div style="display:flex; align-items:center; gap:4rem; flex-wrap:wrap;">
+        <div style="flex:1; min-width:300px;">
+          <div class="hero-eyebrow fade-up">System v2.0 — Operational</div>
+          <h1 class="hero-title fade-up delay-1">
+            Your Art.<br>
+            <span class="line2 glitch" data-text="Invisibly Protected.">Invisibly Protected.</span>
+          </h1>
+          <p class="hero-desc fade-up delay-2">
+            Embed forensic-grade watermarks into the <strong style="color:#fff">frequency domain</strong> of your images
+            using DCT steganography — invisible to the eye, impervious to AI erasers, permanently linked to your
+            identity.
+          </p>
+          <div class="hero-actions fade-up delay-3">
+            <a href="demo.html" class="btn btn-primary">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z" />
+              </svg>
+              Protect an Image
+            </a>
+            <a href="attack-proof.html" class="btn btn-violet">View Attack Resilience</a>
+          </div>
+          <div class="hero-stats fade-up delay-4">
+            <div class="hero-stat">
+              <div class="num">0%</div>
+              <div class="lbl">Visible Noise</div>
+            </div>
+            <div class="hero-stat">
+              <div class="num">100%</div>
+              <div class="lbl">Detectable</div>
+            </div>
+            <div class="hero-stat">
+              <div class="num">AI-Proof</div>
+              <div class="lbl">Security</div>
+            </div>
+          </div>
+        </div>
+        <div class="hero-visual fade-up delay-2" style="flex:0 0 360px;">
+          <div class="hero-visual-card main" style="animation: float-y 6s ease-in-out infinite;">
+            <div class="img-placeholder">
+              <svg width="48" height="48" viewBox="0 0 24 24" fill="#00F5FF">
+                <path
+                  d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zm-8.5-6.5L10 15.51 7.5 12.5l-3.5 4.5h16l-4.5-6z" />
+              </svg>
+            </div>
+            <div class="img-label">
+              <span>portrait_final.jpg</span>
+              <span class="img-tag">DCT-Encoded</span>
+            </div>
+            <div class="wm-badge">
+              <div class="wm-badge-dot"></div>
+              <span>Watermark Embedded — Verified</span>
+            </div>
+          </div>
+          <div class="hero-visual-card secondary">
+            <div style="font-size:0.68rem;color:var(--text-muted);letter-spacing:0.1em;margin-bottom:0.5rem;">SPECTRAL
+              ANALYSIS</div>
+            <div class="freq-bars">
+              <div class="freq-bar" style="height:40%"></div>
+              <div class="freq-bar" style="height:65%"></div>
+              <div class="freq-bar" style="height:80%"></div>
+              <div class="freq-bar" style="height:55%"></div>
+              <div class="freq-bar" style="height:95%"></div>
+              <div class="freq-bar" style="height:70%"></div>
+              <div class="freq-bar" style="height:45%"></div>
+              <div class="freq-bar" style="height:85%"></div>
+              <div class="freq-bar" style="height:60%"></div>
+              <div class="freq-bar" style="height:75%"></div>
+              <div class="freq-bar" style="height:50%"></div>
+              <div class="freq-bar" style="height:90%"></div>
+            </div>
+            <div
+              style="font-size:0.68rem;color:var(--cyan);margin-top:0.75rem;padding-top:0.5rem;border-top:1px solid var(--border-subtle);">
+              ANOMALY DETECTED · SECTOR 7G</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ HOW IT WORKS STRIP ═══ -->
+  <div class="home-features section-sm">
+    <div style="max-width:1280px;margin:0 auto;padding:0 2rem;">
+      <div class="process-strip fade-up">
+        <div class="process-card" data-num="01">
+          <div class="section-tag" style="margin-bottom:1rem;">Input</div>
+          <h3 style="font-size:1rem;color:#fff;margin-bottom:0.5rem;">Upload Your Image</h3>
+          <p style="font-size:0.78rem;color:var(--text-muted);line-height:1.8;">Your image becomes the carrier signal.
+            We pre-process it to prepare for spectral analysis and embedding.</p>
+        </div>
+        <div class="process-card" data-num="02">
+          <div class="section-tag" style="margin-bottom:1rem;">Embed</div>
+          <h3 style="font-size:1rem;color:#fff;margin-bottom:0.5rem;">DCT Signature Injection</h3>
+          <p style="font-size:0.78rem;color:var(--text-muted);line-height:1.8;">Your artist signature is embedded into
+            high-frequency DCT coefficients — imperceptible to the naked eye.</p>
+        </div>
+        <div class="process-card" data-num="03">
+          <div class="section-tag" style="margin-bottom:1rem;">Retrieve</div>
+          <h3 style="font-size:1rem;color:#fff;margin-bottom:0.5rem;">Forensic Verification</h3>
+          <p style="font-size:0.78rem;color:var(--text-muted);line-height:1.8;">Upload any suspected copy. Our auditor
+            extracts the signature and cryptographically proves ownership.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ FEATURES STRIP ═══ -->
+  <div class="section">
+    <div style="text-align:center;margin-bottom:3.5rem;" class="fade-up">
+      <div class="section-tag">Core Capabilities</div>
+      <h2 class="section-title">Forensics-Grade <span class="highlight">Protection</span></h2>
+      <p class="section-sub" style="margin:0 auto;">Our proprietary steganographic algorithms ensure asset integrity
+        against generative AI manipulation and adversarial attacks.</p>
+    </div>
+    <div class="feature-grid">
+      <div class="card fade-up delay-1">
+        <div class="card-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="#00F5FF">
+            <path d="M12 2L1 7l11 5 9-4.09V17h2V7L12 2z" />
+            <path d="M1 17c0 3.87 4.92 7 11 7s11-3.13 11-7H1z" />
+          </svg>
+        </div>
+        <h3>Invisible Embedding</h3>
+        <p>Steganographic algorithms embed data directly into the frequency domain — zero visible noise, zero metadata
+          change.</p>
+      </div>
+      <div class="card fade-up delay-2">
+        <div class="card-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="#00F5FF">
+            <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z" />
+          </svg>
+        </div>
+        <h3>AI-Eraser Proof</h3>
+        <p>Mathematically resistant to diffusion-model inpainting, generative fill, and crop-and-scale adversarial
+          attacks.</p>
+      </div>
+      <div class="card fade-up delay-3">
+        <div class="card-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="#00F5FF">
+            <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z" />
+          </svg>
+        </div>
+        <h3>One-Click Audit</h3>
+        <p>Instant verification via browser or REST API. Returns full provenance data in milliseconds.</p>
+      </div>
+      <div class="card fade-up delay-4">
+        <div class="card-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="#00F5FF">
+            <path
+              d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z" />
+          </svg>
+        </div>
+        <h3>Batch Verification</h3>
+        <p>Process terabytes simultaneously. Distributed cloud architecture scales horizontally for enterprise needs.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ CTA BANNER ═══ -->
+  <div style="padding:0 2rem 6rem;max-width:1280px;margin:0 auto;">
+    <div class="cta-banner fade-up">
+      <div class="section-tag" style="justify-content:center;">Get Protected</div>
+      <h2 class="glitch" data-text="Own Your Signal.">Own Your Signal.</h2>
+      <p>Start embedding your invisible signature in under 60 seconds. No software install required.</p>
+      <div style="display:flex;gap:1rem;justify-content:center;flex-wrap:wrap;">
+        <a href="demo.html" class="btn btn-primary">Start Free — No Card</a>
+        <a href="how-it-works.html" class="btn btn-ghost">Read the Science</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ FOOTER ═══ -->
+  <footer>
+    <div class="footer-inner">
+      <div class="footer-top">
+        <div class="footer-brand">
+          <div class="nav-logo" style="margin-bottom:0.75rem;">
+            <div class="nav-logo-icon">
+              <svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg" fill="#00F5FF">
+                <path
+                  d="M10 1a9 9 0 1 0 0 18A9 9 0 0 0 10 1zm0 2a7 7 0 1 1 0 14A7 7 0 0 1 10 3zm0 2a5 5 0 1 0 0 10A5 5 0 0 0 10 5zm0 2a3 3 0 1 1 0 6A3 3 0 0 1 10 7zm0 1a2 2 0 1 0 0 4 2 2 0 0 0 0-4z" />
+              </svg>
+            </div>
+            Invisible Watermark <span class="accent">Auditor</span>
+          </div>
+          <p>Forensic-grade digital IP protection for artists, photographers, and studios. Built on DCT steganography.
+          </p>
+        </div>
+        <div class="footer-col">
+          <h4>Product</h4>
+          <ul>
+            <li><a href="features.html">Features</a></li>
+            <li><a href="demo.html">Live Demo</a></li>
+            <li><a href="attack-proof.html">Attack Proof</a></li>
+            <li><a href="index.html">Pricing</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Learn</h4>
+          <ul>
+            <li><a href="how-it-works.html">How It Works</a></li>
+            <li><a href="how-it-works.html#api-docs">White Paper</a></li>
+            <li><a href="how-it-works.html#api-docs">API Docs</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Company</h4>
+          <ul>
+            <li><a href="index.html">About</a></li>
+            <li><a href="index.html">Privacy</a></li>
+            <li><a href="index.html">Contact</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p class="footer-copy">© 2024 <span>IWA</span>. All rights reserved. Built with DCT. Powered by Science.</p>
+        <div class="footer-badge">System Operational · v2.0</div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+
+</html>

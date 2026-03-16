@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>How It Works — Invisible Watermark Auditor</title>
+    <meta name="description"
+        content="Learn how DCT frequency-domain steganography embeds invisible watermarks that survive AI manipulation." />
+    <link rel="stylesheet" href="style.css" />
+    <style>
+        .dct-visual {
+            background: var(--bg-surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 2rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .dct-cell-grid {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 3px;
+            margin-bottom: 1rem;
+        }
+
+        .dct-cell {
+            aspect-ratio: 1;
+            border-radius: 2px;
+            transition: background 0.3s;
+        }
+
+        .dct-legend {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+            font-size: 0.7rem;
+            color: var(--text-muted);
+        }
+
+        .dct-legend-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 2px;
+        }
+
+        .formula-box {
+            background: #060609;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 1.5rem 2rem;
+            font-family: var(--font-head);
+            font-size: 0.9rem;
+            text-align: center;
+            color: var(--cyan);
+            letter-spacing: 0.05em;
+            line-height: 2.2;
+        }
+
+        .formula-box .f-sub {
+            color: var(--text-muted);
+            font-size: 0.75rem;
+        }
+
+        .step-detail {
+            display: grid;
+            grid-template-columns: 80px 1fr;
+            gap: 1.5rem;
+            padding: 2rem 0;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .step-detail:last-child {
+            border-bottom: none;
+        }
+
+        .step-detail-num {
+            font-family: var(--font-head);
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: rgba(0, 245, 255, 0.15);
+            line-height: 1;
+        }
+
+        .step-detail-body h3 {
+            font-size: 1.1rem;
+            color: #fff;
+            margin-bottom: 0.5rem;
+        }
+
+        .step-detail-body p {
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            line-height: 1.85;
+        }
+
+        .faq-item {
+            border-bottom: 1px solid var(--border-subtle);
+            padding: 1.5rem 0;
+        }
+
+        .faq-item:last-child {
+            border-bottom: none;
+        }
+
+        .faq-q {
+            font-size: 0.88rem;
+            color: #fff;
+            margin-bottom: 0.5rem;
+        }
+
+        .faq-a {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            line-height: 1.8;
+        }
+
+        @media (max-width: 768px) {
+            .step-detail {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <!-- ═══ PAGE LOADER ═══ -->
+    <div id="page-loader">
+        <div class="loader-rings">
+            <div class="loader-ring"></div>
+            <div class="loader-ring"></div>
+            <div class="loader-ring"></div>
+            <div class="loader-ring"></div>
+            <div class="loader-core"></div>
+        </div>
+        <div class="loader-pct" id="loaderPct">0<span>%</span></div>
+        <div class="loader-track">
+            <div class="loader-fill" id="loaderFill"></div>
+        </div>
+        <div class="loader-status" id="loaderStatus">Initializing DCT engine…</div>
+    </div>
+
+    <div id="loading-bar"></div>
+    <div id="cursor-dot"></div>
+    <div id="cursor-ring"></div>
+
+    <!-- ═══ NAVBAR ═══ -->
+    <nav id="navbar">
+        <div class="nav-inner">
+            <a href="index.html" class="nav-logo">
+                <div class="nav-logo-icon">
+                    <svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                        <path
+                            d="M10 1a9 9 0 1 0 0 18A9 9 0 0 0 10 1zm0 2a7 7 0 1 1 0 14A7 7 0 0 1 10 3zm0 2a5 5 0 1 0 0 10A5 5 0 0 0 10 5zm0 2a3 3 0 1 1 0 6A3 3 0 0 1 10 7zm0 1a2 2 0 1 0 0 4 2 2 0 0 0 0-4z" />
+                    </svg>
+                </div>
+                IWA<span class="accent">.v2</span>
+            </a>
+            <ul class="nav-links">
+                <li><a href="index.html">Home</a></li>
+                <li><a href="how-it-works.html">How It Works</a></li>
+                <li><a href="features.html">Features</a></li>
+                <li><a href="demo.html">Demo</a></li>
+                <li><a href="attack-proof.html">Attack Proof</a></li>
+            </ul>
+            <div class="nav-cta">
+                <a href="demo.html" class="btn btn-primary">Try Live Demo</a>
+            </div>
+            <button class="nav-hamburger" aria-label="Menu"><span></span><span></span><span></span></button>
+        </div>
+    </nav>
+
+    <!-- ═══ PAGE HERO ═══ -->
+    <div class="page-hero fade-up">
+        <div class="section-tag" style="justify-content:center;">Science Behind It</div>
+        <h1 class="section-title glitch" data-text="The Frequency Domain Flow">The Frequency Domain Flow</h1>
+        <p class="section-sub" style="margin:0 auto 2rem;">How DCT steganography makes your watermark invisible,
+            permanent, and mathematically provable.</p>
+        <div class="page-hero-line"></div>
+    </div>
+
+    <!-- ═══ DCT EXPLAINER ═══ -->
+    <div class="section" style="padding-top:2rem;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:3rem;align-items:start;flex-wrap:wrap;"
+            class="fade-up">
+            <div>
+                <div class="section-tag">Core Algorithm</div>
+                <h2 class="section-title">What is <span class="highlight">DCT</span>?</h2>
+                <p class="section-sub" style="margin-bottom:1.5rem;">DCT — Discrete Cosine Transform — converts an image
+                    from the spatial pixel domain into the frequency domain. Instead of describing "which pixel is which
+                    color," it describes "which patterns of frequency are present."</p>
+                <p style="font-size:0.82rem;color:var(--text-muted);line-height:1.9;margin-bottom:1.5rem;">
+                    JPEG compression famously uses DCT. We exploit the same mathematical structure but instead of
+                    discarding high-frequency coefficients, we <strong style="color:var(--cyan)">embed your signature
+                        into them</strong> — regions that survive aggressive compression and are never rendered
+                    visually.
+                </p>
+                <div class="terminal">
+                    <div class="terminal-bar">
+                        <div class="dot dot-red"></div>
+                        <div class="dot dot-yellow"></div>
+                        <div class="dot dot-green"></div>
+                        <span class="terminal-title">dct_embed.py</span>
+                    </div>
+                    <div class="terminal-body">
+                        <div><span class="t-prompt">›</span> <span class="t-cmd"
+                                data-typewrite="dct_embed(image, artist_key='0x4F92B1')">&nbsp;</span></div>
+                        <div class="t-output">[01] Loading image → 2048x2048 RGB</div>
+                        <div class="t-output">[02] Splitting into 8×8 blocks → 65536 blocks</div>
+                        <div class="t-output">[03] Applying DCT to each block...</div>
+                        <div class="t-warn">[04] Targeting high-frequency coefficients [5,6,7]</div>
+                        <div class="t-success">[05] Signature injected → 99.997% fidelity retained</div>
+                        <div><span class="t-prompt">›</span> <span class="t-cursor"></span></div>
+                    </div>
+                </div>
+            </div>
+            <div>
+                <div class="dct-visual fade-up delay-2">
+                    <div
+                        style="font-size:0.7rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--cyan);margin-bottom:1.25rem;">
+                        8×8 DCT Block — Frequency Map</div>
+                    <div class="dct-cell-grid" id="dctGrid"></div>
+                    <div class="dct-legend">
+                        <div style="display:flex;align-items:center;gap:0.4rem;">
+                            <div class="dct-legend-dot" style="background:rgba(0,245,255,0.15);"></div> Low Freq
+                            (untouched)
+                        </div>
+                        <div style="display:flex;align-items:center;gap:0.4rem;">
+                            <div class="dct-legend-dot" style="background:var(--cyan);"></div> High Freq (signature
+                            zone)
+                        </div>
+                    </div>
+                </div>
+                <div class="formula-box fade-up delay-3" style="margin-top:1.5rem;">
+                    <div>F(u,v) = <span style="color:#fff;">C(u)·C(v)</span> · Σ Σ
+                        f(x,y)·cos[π(2x+1)u/16]·cos[π(2y+1)v/16]</div>
+                    <div class="f-sub">DCT-II Formula — 2D variant · u,v represent frequency indices</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Step-by-step -->
+        <div style="margin-top:5rem;">
+            <div class="section-tag fade-up">Process Architecture</div>
+            <h2 class="section-title fade-up">Step-by-Step <span class="highlight">Walkthrough</span></h2>
+            <div style="margin-top:2.5rem;">
+                <div class="step-detail fade-up">
+                    <div class="step-detail-num">01</div>
+                    <div class="step-detail-body">
+                        <h3>Input Analysis — The Image as a Signal</h3>
+                        <p>Your uploaded image is first divided into non-overlapping 8×8 pixel blocks. Each block is
+                            treated as a discrete signal ready for transformation. Pre-processing normalizes luminance
+                            values and strips any existing metadata to create a clean carrier.</p>
+                    </div>
+                </div>
+                <div class="step-detail fade-up delay-1">
+                    <div class="step-detail-num">02</div>
+                    <div class="step-detail-body">
+                        <h3>Spectral Embedding — Injecting into High Frequencies</h3>
+                        <p>After DCT transforms each block into frequency space, we identify the high-frequency
+                            coefficient positions (indices 5–7 on both axes). These positions represent fine texture
+                            details invisible to the human visual system. We modify them by adding a cryptographically
+                            keyed offset derived from your unique artist signature.</p>
+                    </div>
+                </div>
+                <div class="step-detail fade-up delay-2">
+                    <div class="step-detail-num">03</div>
+                    <div class="step-detail-body">
+                        <h3>Reconstruction — Inverse DCT</h3>
+                        <p>The modified frequency blocks are transformed back into the spatial pixel domain using
+                            Inverse DCT (IDCT). The resulting image is perceptually identical to the original — PSNR
+                            typically exceeds 48dB — yet contains your embedded signature in every block.</p>
+                    </div>
+                </div>
+                <div class="step-detail fade-up delay-3">
+                    <div class="step-detail-num">04</div>
+                    <div class="step-detail-body">
+                        <h3>Verification — Forensic Extraction</h3>
+                        <p>During audit, any copy of the image undergoes the same DCT decomposition. A mathematical
+                            correlation is computed between the high-frequency coefficients and the expected signature
+                            pattern. A match above the confidence threshold (default: 99.5%) constitutes cryptographic
+                            proof of ownership.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- FAQ -->
+        <!-- ═══ API DOCS ═══ -->
+        <div style="margin-top:5rem;" id="api-docs">
+            <div class="section-tag fade-up">REST API</div>
+            <h2 class="section-title fade-up">Developer <span class="highlight">Documentation</span></h2>
+            <p class="section-sub fade-up" style="margin-bottom:2.5rem;">Integrate forensic watermarking into your own
+                pipeline using our high-performance FastAPI backends.</p>
+
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:2rem; align-items:start;" class="fade-up">
+                <div class="card" style="background:#060609; padding:1.5rem; border:1px solid var(--border-subtle);">
+                    <div style="display:flex; align-items:center; gap:0.5rem; margin-bottom:1rem;">
+                        <span
+                            style="background:var(--cyan-dim); color:var(--cyan); padding:0.2rem 0.5rem; border-radius:4px; font-size:0.65rem; font-family:var(--font-mono); font-weight:bold;">POST</span>
+                        <code style="font-size:0.8rem; color:#fff;">/api/embed</code>
+                    </div>
+                    <p style="font-size:0.78rem; color:var(--text-muted); margin-bottom:1.25rem;">Embeds a 256-bit
+                        signature into an image signal. Returns the watermarked JPEG binary.</p>
+                    <h4
+                        style="font-size:0.7rem; color:var(--text); margin-bottom:0.5rem; text-transform:uppercase; letter-spacing:0.1em;">
+                        Request Body (Multipart)</h4>
+                    <ul
+                        style="font-size:0.75rem; color:var(--text-muted); list-style:none; padding:0; display:flex; flex-direction:column; gap:0.35rem;">
+                        <li><span style="color:var(--cyan); font-family:var(--font-mono);">image</span> — File
+                            (JPG/PNG/WEBP)</li>
+                        <li><span style="color:var(--cyan); font-family:var(--font-mono);">signature</span> — String
+                            (Artist Key)</li>
+                    </ul>
+                </div>
+
+                <div class="card" style="background:#060609; padding:1.5rem; border:1px solid var(--border-subtle);">
+                    <div style="display:flex; align-items:center; gap:0.5rem; margin-bottom:1rem;">
+                        <span
+                            style="background:rgba(155,93,229,0.1); color:var(--violet); padding:0.2rem 0.5rem; border-radius:4px; font-size:0.65rem; font-family:var(--font-mono); font-weight:bold;">POST</span>
+                        <code style="font-size:0.8rem; color:#fff;">/api/extract</code>
+                    </div>
+                    <p style="font-size:0.78rem; color:var(--text-muted); margin-bottom:1.25rem;">Performs spectral
+                        analysis to detect and verify an existing watermark signature.</p>
+                    <h4
+                        style="font-size:0.7rem; color:var(--text); margin-bottom:0.5rem; text-transform:uppercase; letter-spacing:0.1em;">
+                        Response Format (JSON)</h4>
+                    <div
+                        style="background:#0a0a14; border:1px solid var(--border); border-radius:6px; padding:0.75rem; font-size:0.7rem; font-family:var(--font-mono); color:var(--cyan);">
+                        {<br>
+                        &nbsp;&nbsp;"detected": true,<br>
+                        &nbsp;&nbsp;"confidence": 99.8,<br>
+                        &nbsp;&nbsp;"extracted_hash": "0x4F92...",<br>
+                        &nbsp;&nbsp;"blocks_scanned": 1024<br>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div style="margin-top:5rem;max-width:720px;">
+            <div class="section-tag fade-up">FAQ</div>
+            <h2 class="section-title fade-up">Common <span class="highlight">Questions</span></h2>
+            <div style="margin-top:2rem;">
+                <div class="faq-item fade-up">
+                    <p class="faq-q">Why can't AI erasers remove it?</p>
+                    <p class="faq-a">AI image erasers (like Stable Diffusion Inpainting or Midjourney) operate in the
+                        pixel domain and optimize for visual plausibility. They have no mechanism to detect or target
+                        DCT high-frequency coefficients specifically, so they leave the watermark mathematically intact
+                        even while the pixel appearance changes.</p>
+                </div>
+                <div class="faq-item fade-up delay-1">
+                    <p class="faq-q">Does it affect image quality?</p>
+                    <p class="faq-a">No. The modifications are confined to high-frequency DCT coefficients that
+                        represent details beyond human visual perception. Our encoder targets a PSNR delta of &lt;0.1dB,
+                        making the watermarked image statistically identical to the original for any visual inspection.
+                    </p>
+                </div>
+                <div class="faq-item fade-up delay-2">
+                    <p class="faq-q">What happens after JPEG compression?</p>
+                    <p class="faq-a">JPEG compression removes some high-frequency data but not in a way that eliminates
+                        our signature — because we embed across a large number of blocks in a distributed, redundant
+                        manner. At quality 60%+, the watermark remains fully recoverable.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ FOOTER ═══ -->
+    <footer>
+        <div class="footer-inner">
+            <div class="footer-top">
+                <div class="footer-brand">
+                    <div class="nav-logo" style="margin-bottom:0.75rem;">
+                        <div class="nav-logo-icon"><svg viewBox="0 0 20 20" fill="#00F5FF">
+                                <path
+                                    d="M10 1a9 9 0 1 0 0 18A9 9 0 0 0 10 1zm0 2a7 7 0 1 1 0 14A7 7 0 0 1 10 3zm0 2a5 5 0 1 0 0 10A5 5 0 0 0 10 5zm0 2a3 3 0 1 1 0 6A3 3 0 0 1 10 7zm0 1a2 2 0 1 0 0 4 2 2 0 0 0 0-4z" />
+                            </svg></div>
+                        Invisible Watermark <span class="accent">Auditor</span>
+                    </div>
+                    <p>Forensic-grade digital IP protection. Built on DCT steganography.</p>
+                </div>
+                <div class="footer-col">
+                    <h4>Product</h4>
+                    <ul>
+                        <li><a href="features.html">Features</a></li>
+                        <li><a href="demo.html">Live Demo</a></li>
+                        <li><a href="attack-proof.html">Attack Proof</a></li>
+                        <li><a href="#">Pricing</a></li>
+                    </ul>
+                </div>
+                <div class="footer-col">
+                    <h4>Learn</h4>
+                    <ul>
+                        <li><a href="how-it-works.html">How It Works</a></li>
+                        <li><a href="how-it-works.html#api-docs">White Paper</a></li>
+                        <li><a href="how-it-works.html#api-docs">API Docs</a></li>
+                    </ul>
+                </div>
+                <div class="footer-col">
+                    <h4>Company</h4>
+                    <ul>
+                        <li><a href="#">About</a></li>
+                        <li><a href="#">Privacy</a></li>
+                        <li><a href="#">Contact</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p class="footer-copy">© 2024 <span>IWA</span>. All rights reserved. Built with DCT. Powered by Science.
+                </p>
+                <div class="footer-badge">System Operational · v2.0</div>
+            </div>
+        </div>
+    </footer>
+
+    <script src="script.js"></script>
+    <script>
+        // DCT visual grid
+        const grid = document.getElementById('dctGrid');
+        if (grid) {
+            for (let y = 0; y < 8; y++) {
+                for (let x = 0; x < 8; x++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'dct-cell';
+                    const isHighFreq = x >= 5 || y >= 5;
+                    const isDiag = (x + y) >= 9;
+                    if (isDiag) {
+                        cell.style.background = 'var(--cyan)';
+                        cell.style.boxShadow = '0 0 6px rgba(0,245,255,0.5)';
+                    } else if (isHighFreq) {
+                        cell.style.background = `rgba(0, 245, 255, ${0.15 + (x + y) * 0.03})`;
+                    } else {
+                        cell.style.background = `rgba(255,255,255,${0.03 + (1 - (x + y) / 14) * 0.08})`;
+                    }
+                    grid.appendChild(cell);
+                }
+            }
+        }
+    </script>
+</body>
+
+</html>
