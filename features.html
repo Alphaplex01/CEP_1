@@ -236,8 +236,6 @@
     </div>
 
     <div id="loading-bar"></div>
-    <div id="cursor-dot"></div>
-    <div id="cursor-ring"></div>
 
     <!-- ═══ NAVBAR ═══ -->
     <nav id="navbar">
@@ -259,6 +257,10 @@
                 <li><a href="attack-proof.html">Attack Proof</a></li>
             </ul>
             <div class="nav-cta">
+                <div id="system-status" style="display:flex;align-items:center;gap:0.4rem;font-size:0.6rem;color:var(--text-muted);margin-right:1rem;border:1px solid var(--border-subtle);padding:0.25rem 0.6rem;border-radius:99px;">
+                    <div style="width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green);"></div>
+                    SYSTEM OPERATIONAL
+                </div>
                 <a href="demo.html" class="btn btn-primary">Try Live Demo</a>
             </div>
             <button class="nav-hamburger" aria-label="Menu"><span></span><span></span><span></span></button>
@@ -294,7 +296,7 @@
                 <h3>Invisible Embedding</h3>
                 <p>Our proprietary DCT steganographic encoder injects your artist signature into high-frequency
                     coefficients of each 8×8 image block. Zero visible noise is introduced — PSNR delta stays below 0.1
-                    dB, meaning even scientific pixel-diff tools report a clean image.</p>
+                    dB, meaning even scientific pixel-diff tools detect a clean image. </p>
                 <div class="feat-card-footer">
                     <span>Latency: &lt;15ms per image</span>
                     <span class="active-pill">● ACTIVE</span>

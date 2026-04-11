@@ -69,31 +69,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  /* ── Custom Cursor ── */
-  const dot = document.getElementById('cursor-dot');
-  const ring = document.getElementById('cursor-ring');
-  let rx = 0, ry = 0;
-
-  document.addEventListener('mousemove', e => {
-    if (dot) { dot.style.left = e.clientX + 'px'; dot.style.top = e.clientY + 'px'; }
-    if (ring) {
-      requestAnimationFrame(() => {
-        rx += (e.clientX - rx) * 0.12;
-        ry += (e.clientY - ry) * 0.12;
-        ring.style.left = rx + 'px';
-        ring.style.top = ry + 'px';
-      });
-    }
-  });
-
-  // Keep ring lagging via rAF loop
-  (function loop() {
-    if (ring) {
-      ring.style.left = rx + 'px';
-      ring.style.top = ry + 'px';
-    }
-    requestAnimationFrame(loop);
-  })();
 
   /* ── Fade-Up on Scroll ── */
   const fadeEls = document.querySelectorAll('.fade-up');
@@ -182,5 +157,74 @@ document.addEventListener('DOMContentLoaded', () => {
       }, 28);
     }, i * 600);
   });
+
+  /* ── High-Performance Custom Cursor ── */
+  const cursor = document.createElement('div');
+  const follower = document.createElement('div');
+  const trail = document.createElement('div');
+  cursor.className = 'custom-cursor';
+  follower.className = 'cursor-follower';
+  trail.className = 'cursor-trail';
+  document.body.append(cursor, follower, trail);
+
+  let mouse = { x: -100, y: -100 };
+  let pos = { x: -100, y: -100 };
+  let fPos = { x: -100, y: -100 };
+  let tPos = { x: -100, y: -100 };
+  let speed = 0;
+
+  window.addEventListener('mousemove', e => {
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+  });
+
+  const updateCursor = () => {
+    // Core cursor lerp (near-instant)
+    pos.x += (mouse.x - pos.x) * 0.5;
+    pos.y += (mouse.y - pos.y) * 0.5;
+    
+    // Follower lerp (smooth)
+    const dx = mouse.x - fPos.x;
+    const dy = mouse.y - fPos.y;
+    speed = Math.sqrt(dx * dx + dy * dy);
+    
+    fPos.x += dx * 0.15;
+    fPos.y += dy * 0.15;
+    
+    // Trail lerp (delayed ghost)
+    tPos.x += (mouse.x - tPos.x) * 0.07;
+    tPos.y += (mouse.y - tPos.y) * 0.07;
+
+    // Apply transforms with translate3d for GPU acceleration
+    cursor.style.transform = `translate3d(${pos.x}px, ${pos.y}px, 0) translate(-50%, -50%)`;
+    
+    // Dynamic deformation: follower stretches based on speed
+    const stretch = Math.min(1.4, 1 + speed / 600);
+    const rotation = Math.atan2(dy, dx) * 180 / Math.PI;
+    follower.style.transform = `translate3d(${fPos.x}px, ${fPos.y}px, 0) translate(-50%, -50%) rotate(${rotation}deg) scaleX(${stretch})`;
+    
+    trail.style.transform = `translate3d(${tPos.x}px, ${tPos.y}px, 0) translate(-50%, -50%)`;
+
+    requestAnimationFrame(updateCursor);
+  };
+  updateCursor();
+
+  /* Hover effect on interactive elements */
+  const addHover = () => {
+    const targets = 'a, button, .card, .nav-logo, .footer-col a, .btn, .terminal-bar, .dct-cell';
+    document.querySelectorAll(targets).forEach(el => {
+      el.addEventListener('mouseenter', () => document.body.classList.add('cursor-hover'));
+      el.addEventListener('mouseleave', () => document.body.classList.remove('cursor-hover'));
+    });
+  };
+  addHover();
+
+  /* Click effect */
+  window.addEventListener('mousedown', () => document.body.classList.add('cursor-clicked'));
+  window.addEventListener('mouseup', () => document.body.classList.remove('cursor-clicked'));
+
+  /* Refresh on dynamic DOM changes */
+  const cursorObserver = new MutationObserver(() => addHover());
+  cursorObserver.observe(document.body, { childList: true, subtree: true });
 
 });
